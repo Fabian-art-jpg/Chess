@@ -144,7 +144,7 @@
       return { x: col * 100 + 50, y: row * 100 + 50 };
     }
 
-    function renderArrow() {
+        function renderArrow() {
       const line = document.getElementById('bestArrow');
       if (!currentBestUci || currentBestUci.length < 4) {
         line.setAttribute('display', 'none');
@@ -152,10 +152,20 @@
       }
       const from = sqToCenter(currentBestUci.slice(0, 2));
       const to = sqToCenter(currentBestUci.slice(2, 4));
-      line.setAttribute('x1', from.x);
-      line.setAttribute('y1', from.y);
-      line.setAttribute('x2', to.x);
-      line.setAttribute('y2', to.y);
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const padStart = Math.min(26, len * 0.25);
+      const padEnd = Math.min(28, len * 0.28);
+      const x1 = from.x + (dx / len) * padStart;
+      const y1 = from.y + (dy / len) * padStart;
+      const x2 = to.x - (dx / len) * padEnd;
+      const y2 = to.y - (dy / len) * padEnd;
+
+      line.setAttribute('x1', x1.toFixed(1));
+      line.setAttribute('y1', y1.toFixed(1));
+      line.setAttribute('x2', x2.toFixed(1));
+      line.setAttribute('y2', y2.toFixed(1));
       line.removeAttribute('display');
     }
 

@@ -21,8 +21,9 @@
     textarea { height: 78px; font-family: monospace; font-size: 12px; }
     .bar-wrap { height: 12px; background: #2a2a2a; border-radius: 99px; overflow: hidden; margin: 6px 0; border: 1px solid #3a3a3a; }
     .bar-fill { height: 100%; width: 50%; background: #e0e0e0; transition: width 0.25s ease; }
-    .board-wrap { width: 100%; max-width: 340px; margin: 0 auto; }
-    .board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; aspect-ratio: 1 / 1; border: 2px solid #333; border-radius: 4px; overflow: hidden; }
+    .board-wrap { position: relative; width: 100%; max-width: 340px; margin: 0 auto; aspect-ratio: 1 / 1; }
+    .board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; border: 2px solid #333; border-radius: 4px; overflow: hidden; }
+    .arrow-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .sq { display: flex; align-items: center; justify-content: center; font-size: 24px; line-height: 1; user-select: none; overflow: hidden; }
     .sq.light { background: #d8c3a5; color: #111; }
     .sq.dark { background: #769656; color: #111; }
@@ -59,9 +60,17 @@
     <div class="bar-wrap"><div id="evalBar" class="bar-fill"></div></div>
     <div class="board-wrap">
       <div id="board" class="board"></div>
+      <svg id="arrowLayer" class="arrow-layer" viewBox="0 0 800 800">
+        <defs>
+          <marker id="ah" markerWidth="8" markerHeight="8" refX="5.5" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 Z" fill="rgba(0, 200, 255, 0.92)" />
+          </marker>
+        </defs>
+        <line id="bestArrow" x1="0" y1="0" x2="0" y2="0" stroke="rgba(0, 200, 255, 0.92)" stroke-width="18" stroke-linecap="round" marker-end="url(#ah)" display="none" />
+      </svg>
     </div>
     <div class="row2" style="margin-top:8px;">
-      <input id="sanInput" type="text" placeholder="Jugada SAN (ej. e4, exd5, Cf3)" onkeydown="if(event.key==='Enter') playSan()" />
+      <input id="sanInput" type="text" placeholder="PGN/SAN (ej. e4, exd5, Cf3, O-O)" onkeydown="if(event.key==='Enter') playSan()" />
       <button type="button" style="max-width:86px;" onclick="playSan()">Mover</button>
     </div>
     <div class="row2">
@@ -74,9 +83,9 @@
       <button class="sec" type="button" onclick="sendLiveToPgn()">Pasar a PGN</button>
     </div>
     <div id="liveEstado">Listo para clase en vivo.</div>
-    <div id="liveSugerida" class="box live-note">Sugerida antes de mover: -</div>
-    <div id="livePros" class="box pro"><b>Pros (0)</b><ul><li>Sin jugadas destacadas aún.</li></ul></div>
-    <div id="liveContras" class="box contra"><b>Contras (0)</b><ul><li>Sin errores aún.</li></ul></div>
+    <div id="liveSugerida" class="box live-note">Continuación sugerida: -</div>
+    <div id="livePros" class="box pro"><b>Pros (0)</b><ul><li>Sin jugadas registradas.</li></ul></div>
+    <div id="liveContras" class="box contra"><b>Contras (0)</b><ul><li>Sin jugadas registradas.</li></ul></div>
   </div>
 
   <div id="vPgn" class="view">
@@ -107,13 +116,47 @@
     let lastMove = null;
     let liveHistory = [];
     let prevLiveScore = 0;
-    let prevLiveBest = '';
+    let currentBestUci = '';
+    let currentBestSan = '-';
 
     function setTab(mode) {
       document.getElementById('tLive').classList.toggle('active', mode === 'live');
       document.getElementById('tPgn').classList.toggle('active', mode === 'pgn');
       document.getElementById('vLive').classList.toggle('active', mode === 'live');
       document.getElementById('vPgn').classList.toggle('active', mode === 'pgn');
+    }
+
+    function uciToSan(fen, uci) {
+      if (!uci || uci.length < 4) return '-';
+      const from = uci.slice(0, 2);
+      const to = uci.slice(2, 4);
+      const promotion = uci.length > 4 ? uci[4] : 'q';
+      const tmp = new Chess(fen);
+      const mv = tmp.move({ from, to, promotion });
+      return mv ? mv.san : uci;
+    }
+
+    function sqToCenter(sq) {
+      const fIdx = FILES.indexOf(sq[0]);
+      const rIdx = parseInt(sq[1], 10) - 1;
+      const col = flipped ? 7 - fIdx : fIdx;
+      const row = flipped ? rIdx : 7 - rIdx;
+      return { x: col * 100 + 50, y: row * 100 + 50 };
+    }
+
+    function renderArrow() {
+      const line = document.getElementById('bestArrow');
+      if (!currentBestUci || currentBestUci.length < 4) {
+        line.setAttribute('display', 'none');
+        return;
+      }
+      const from = sqToCenter(currentBestUci.slice(0, 2));
+      const to = sqToCenter(currentBestUci.slice(2, 4));
+      line.setAttribute('x1', from.x);
+      line.setAttribute('y1', from.y);
+      line.setAttribute('x2', to.x);
+      line.setAttribute('y2', to.y);
+      line.removeAttribute('display');
     }
 
     async function getEngine() {
@@ -185,6 +228,7 @@
           el.appendChild(div);
         }
       }
+      renderArrow();
     }
 
     function selectPiece(sq) {
@@ -225,7 +269,7 @@
       if (!san) return;
       const move = liveGame.move(san, { sloppy: true });
       if (!move) {
-        document.getElementById('liveEstado').textContent = 'Jugada inválida: ' + san;
+        document.getElementById('liveEstado').textContent = 'PGN/SAN inválido: ' + san;
         return;
       }
       selectedSq = null;
@@ -235,39 +279,48 @@
     }
 
     async function afterLiveMove(move) {
+      const moveNumber = Math.floor((liveHistory.length) / 2) + 1;
+      const pgnNotation = move.color === 'w' ? `${moveNumber}. ${move.san}` : `${moveNumber}... ${move.san}`;
+      const prevBestSan = currentBestSan;
+
       lastMove = { from: move.from, to: move.to };
+      currentBestUci = '';
       renderBoard();
+
       const depth = parseInt(document.getElementById('depth').value, 10) || 4;
       const status = document.getElementById('liveEstado');
-      status.textContent = 'Evaluando ' + move.san + '...';
+      status.textContent = pgnNotation;
 
       let curr = { score: 0, best: '' };
       try {
         const sf = await getEngine();
         curr = await evalFen(sf, liveGame.fen(), depth);
       } catch (_) {
-        status.textContent = 'Sin motor (revisa red).';
+        status.textContent = pgnNotation + ' · sin motor';
       }
 
       const moverIsWhite = move.color === 'w';
       const whiteScoreAfter = moverIsWhite ? curr.score : -curr.score;
       const diffFromMover = (-curr.score) - prevLiveScore;
+
       let kind = 'neutral';
-      let label = `<b>${move.san}</b> (${moverIsWhite ? 'B' : 'N'}): estable [eval ${(whiteScoreAfter / 100).toFixed(1)}]`;
+      let itemText = `${pgnNotation} (${(whiteScoreAfter / 100).toFixed(1)})`;
       if (diffFromMover < -180) {
         kind = 'contra';
-        label = `<b>${move.san}</b> (${moverIsWhite ? 'B' : 'N'}): error (${(diffFromMover / 100).toFixed(1)}). Mejor: <b>${prevLiveBest || '-'}</b>`;
+        itemText = `${pgnNotation} (${(diffFromMover / 100).toFixed(1)}) · ${prevBestSan}`;
       } else if (diffFromMover >= 80 || move.captured) {
         kind = 'pro';
-        label = `<b>${move.san}</b> (${moverIsWhite ? 'B' : 'N'}): ${move.captured ? 'captura/presión' : 'buena'} (+${(diffFromMover / 100).toFixed(1)})`;
+        itemText = `${pgnNotation} (+${(diffFromMover / 100).toFixed(1)})`;
       }
 
-      liveHistory.push({ color: move.color, kind, label });
+      liveHistory.push({ color: move.color, kind, text: itemText });
       prevLiveScore = curr.score;
-      prevLiveBest = curr.best;
+      currentBestUci = curr.best || '';
+      currentBestSan = curr.best ? uciToSan(liveGame.fen(), curr.best) : '-';
 
       updateBar(whiteScoreAfter);
-      status.textContent = 'Turno: ' + (liveGame.turn() === 'w' ? 'Blancas' : 'Negras') + ' | Eval: ' + (whiteScoreAfter / 100).toFixed(1);
+      renderBoard();
+      status.textContent = `${pgnNotation} · ${(whiteScoreAfter / 100).toFixed(1)}`;
       renderLiveLog();
     }
 
@@ -277,11 +330,14 @@
       const pros = filtered.filter((h) => h.kind === 'pro').slice(-5).reverse();
       const contras = filtered.filter((h) => h.kind === 'contra').slice(-5).reverse();
 
-      document.getElementById('liveSugerida').innerHTML = `<b>Sugerida antes de mover:</b> ${prevLiveBest || '-'}`;
+      const turnNum = Math.floor(liveGame.history().length / 2) + 1;
+      const turnPrefix = liveGame.turn() === 'w' ? `${turnNum}.` : `${turnNum}...`;
+      document.getElementById('liveSugerida').innerHTML =
+        `<b>Continuación:</b> ${currentBestSan !== '-' ? `${turnPrefix} ${currentBestSan}` : '-'}`;
       document.getElementById('livePros').innerHTML =
-        `<b>Pros (${pros.length})</b><ul>${pros.map((x) => `<li>${x.label}</li>`).join('') || '<li>Sin contribuciones positivas marcadas.</li>'}</ul>`;
+        `<b>Pros (${pros.length})</b><ul>${pros.map((x) => `<li>${x.text}</li>`).join('') || '<li>-</li>'}</ul>`;
       document.getElementById('liveContras').innerHTML =
-        `<b>Contras (${contras.length})</b><ul>${contras.map((x) => `<li>${x.label}</li>`).join('') || '<li>Sin errores graves.</li>'}</ul>`;
+        `<b>Contras (${contras.length})</b><ul>${contras.map((x) => `<li>${x.text}</li>`).join('') || '<li>-</li>'}</ul>`;
     }
 
     function undoLive() {
@@ -290,6 +346,8 @@
       lastMove = null;
       selectedSq = null;
       legalTargets = new Set();
+      currentBestUci = '';
+      currentBestSan = '-';
       renderBoard();
       renderLiveLog();
     }
@@ -306,11 +364,12 @@
       selectedSq = null;
       legalTargets = new Set();
       prevLiveScore = 0;
-      prevLiveBest = '';
+      currentBestUci = '';
+      currentBestSan = '-';
       updateBar(0);
       renderBoard();
       renderLiveLog();
-      document.getElementById('liveEstado').textContent = 'Tablero reiniciado.';
+      document.getElementById('liveEstado').textContent = 'Listo para clase en vivo.';
     }
 
     function copyLivePgn() {
@@ -318,7 +377,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(pgn).catch(() => {});
       }
-      document.getElementById('liveEstado').textContent = pgn ? 'PGN listo para copiar.' : 'Aún no hay jugadas.';
+      document.getElementById('liveEstado').textContent = pgn ? 'PGN copiado.' : 'Sin jugadas.';
     }
 
     function sendLiveToPgn() {
@@ -331,7 +390,7 @@
         const txt = await navigator.clipboard.readText();
         if (txt) document.getElementById('pgn').value = txt;
       } catch (_) {
-        document.getElementById('estado').textContent = 'Mantén pulsado el cuadro para pegar.';
+        document.getElementById('estado').textContent = 'Mantén pulsado para pegar.';
       }
     }
 
@@ -357,7 +416,7 @@
       estado.textContent = 'Cargando motor...';
       let sf;
       try { sf = await getEngine(); } catch (_) {
-        estado.textContent = 'Error cargando Stockfish (sin red o bloqueado).';
+        estado.textContent = 'Error cargando motor.';
         btn.disabled = false; return;
       }
 
@@ -368,22 +427,24 @@
 
       for (let i = 0; i < moves.length; i++) {
         const m = moves[i];
+        const fenBefore = board.fen();
         board.move(m);
-        estado.textContent = `Jugada ${i + 1}/${moves.length}...`;
+        estado.textContent = `${i + 1}/${moves.length}`;
         const include = sideFilter === 'both' || m.color === sideFilter;
-        const side = m.color === 'w' ? 'Blancas' : 'Negras';
         const n = Math.floor(i / 2) + 1;
+        const pgnMove = m.color === 'w' ? `${n}. ${m.san}` : `${n}... ${m.san}`;
 
         if (board.in_checkmate()) {
-          if (include) pros.push(`<b>${n}. ${m.san}</b> (${side}): Mate final.`);
+          if (include) pros.push(`${pgnMove}#`);
           prev = { score: m.color === 'w' ? 9000 : -9000, best: '' };
           continue;
         }
         const curr = await evalFen(sf, board.fen(), depth);
         const diff = (-curr.score) - prev.score;
+        const bestSan = prev.best ? uciToSan(fenBefore, prev.best) : '-';
         if (include) {
-          if (diff < -180) contras.push(`<b>${n}. ${m.san}</b> (${side}): Error (${(diff / 100).toFixed(1)}). Mejor: <b>${prev.best || '-'}</b>`);
-          else if ((diff >= 80 && i > 4) || m.captured) pros.push(`<b>${n}. ${m.san}</b> (${side}): ${m.captured ? 'captura/presión' : 'buena'} (+${(diff / 100).toFixed(1)})`);
+          if (diff < -180) contras.push(`${pgnMove} (${(diff / 100).toFixed(1)}) · ${bestSan}`);
+          else if ((diff >= 80 && i > 4) || m.captured) pros.push(`${pgnMove} (+${(diff / 100).toFixed(1)})`);
         }
         prev = curr;
       }
@@ -391,8 +452,8 @@
       btn.disabled = false;
       estado.textContent = 'Listo.';
       out.innerHTML =
-        `<div class="box pro"><b>Pros (${pros.length})</b><ul>${pros.map(x => `<li>${x}</li>`).join('') || '<li>Sin picos claros.</li>'}</ul></div>` +
-        `<div class="box contra"><b>Contras (${contras.length})</b><ul>${contras.map(x => `<li>${x}</li>`).join('') || '<li>Sin errores graves.</li>'}</ul></div>`;
+        `<div class="box pro"><b>Pros (${pros.length})</b><ul>${pros.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>` +
+        `<div class="box contra"><b>Contras (${contras.length})</b><ul>${contras.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>`;
     }
 
     renderBoard();

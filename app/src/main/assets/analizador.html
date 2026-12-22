@@ -21,10 +21,10 @@
     textarea { height: 78px; font-family: monospace; font-size: 12px; }
     .bar-wrap { height: 12px; background: #2a2a2a; border-radius: 99px; overflow: hidden; margin: 6px 0; border: 1px solid #3a3a3a; }
     .bar-fill { height: 100%; width: 50%; background: #e0e0e0; transition: width 0.25s ease; }
-    .board-wrap { position: relative; width: 100%; max-width: 340px; margin: 0 auto; aspect-ratio: 1 / 1; }
-    .board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; border: 2px solid #333; border-radius: 4px; overflow: hidden; }
+    .board-wrap { position: relative; width: min(100%, 340px); aspect-ratio: 1 / 1; margin: 0 auto; flex-shrink: 0; }
+    .board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); width: 100%; height: 100%; border: 2px solid #333; border-radius: 4px; overflow: hidden; }
     .arrow-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    .sq { display: flex; align-items: center; justify-content: center; font-size: 24px; line-height: 1; user-select: none; overflow: hidden; }
+    .sq { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; aspect-ratio: 1 / 1; font-size: clamp(18px, 6.2vw, 28px); line-height: 1; user-select: none; overflow: hidden; }
     .sq.light { background: #d8c3a5; color: #111; }
     .sq.dark { background: #769656; color: #111; }
     .sq.sel { outline: 3px solid #ffeb3b; outline-offset: -3px; }
@@ -62,7 +62,7 @@
     <div class="bar-wrap"><div id="evalBar" class="bar-fill"></div></div>
     <div class="board-wrap">
       <div id="board" class="board"></div>
-      <svg id="arrowLayer" class="arrow-layer" viewBox="0 0 800 800">
+      <svg id="arrowLayer" class="arrow-layer" viewBox="0 0 800 800" preserveAspectRatio="none">
         <line id="bestArrowShaft" x1="0" y1="0" x2="0" y2="0" stroke="rgba(0, 200, 255, 0.9)" stroke-width="6" stroke-linecap="round" display="none" />
         <polygon id="bestArrowHead" points="0,0 0,0 0,0" fill="rgba(0, 200, 255, 0.95)" display="none" />
       </svg>
@@ -119,11 +119,24 @@
     let currentBestUci = '';
     let currentBestSan = '-';
 
+    function syncBoardAspect() {
+      const wrap = document.querySelector('.board-wrap');
+      if (!wrap) return;
+      const w = Math.round(wrap.getBoundingClientRect().width);
+      if (w > 0) {
+        wrap.style.height = w + 'px';
+      }
+    }
+
     function setTab(mode) {
       document.getElementById('tLive').classList.toggle('active', mode === 'live');
       document.getElementById('tPgn').classList.toggle('active', mode === 'pgn');
       document.getElementById('vLive').classList.toggle('active', mode === 'live');
       document.getElementById('vPgn').classList.toggle('active', mode === 'pgn');
+      if (mode === 'live') {
+        syncBoardAspect();
+        renderArrow();
+      }
     }
 
     function parseLegalUci(fen, uci) {
@@ -158,6 +171,7 @@
     }
 
     function renderArrow() {
+      syncBoardAspect();
       const shaft = document.getElementById('bestArrowShaft');
       const head = document.getElementById('bestArrowHead');
       const parsed = parseLegalUci(liveGame.fen(), currentBestUci);
@@ -166,8 +180,8 @@
         return;
       }
 
-      const from = sqToCenter(parsed.from); // Centro exacto de salida
-      const to = sqToCenter(parsed.to);     // Centro exacto de entrada
+      const from = sqToCenter(parsed.from);
+      const to = sqToCenter(parsed.to);
       const dx = to.x - from.x;
       const dy = to.y - from.y;
       const len = Math.hypot(dx, dy);
@@ -281,6 +295,7 @@
     }
 
     function renderBoard() {
+      syncBoardAspect();
       const el = document.getElementById('board');
       el.innerHTML = '';
       const ranks = flipped ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
@@ -550,6 +565,11 @@
         `<div class="box pro"><b>Pros (${pros.length})</b><ul>${pros.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>` +
         `<div class="box contra"><b>Contras (${contras.length})</b><ul>${contras.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>`;
     }
+
+    window.addEventListener('resize', () => {
+      syncBoardAspect();
+      renderArrow();
+    });
 
     renderBoard();
     renderLiveLog();

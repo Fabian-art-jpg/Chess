@@ -50,9 +50,11 @@
       <option value="b">Alumno: Negras</option>
       <option value="both">Ambos bandos</option>
     </select>
-    <select id="depth">
+    <select id="depth" onchange="refreshLiveEval()">
       <option value="4" selected>Rápido (d4)</option>
       <option value="5">Normal (d5)</option>
+      <option value="6">Preciso (d6)</option>
+      <option value="8">Profundo (d8)</option>
     </select>
   </div>
 
@@ -104,6 +106,8 @@
     const FILES = ['a','b','c','d','e','f','g','h'];
     const cache = new Map();
     let engine = null;
+    let engineInitPromise = null;
+    let evalSeq = 0;
 
     let liveGame = new Chess();
     let flipped = false;
@@ -122,14 +126,22 @@
       document.getElementById('vPgn').classList.toggle('active', mode === 'pgn');
     }
 
-    function uciToSan(fen, uci) {
-      if (!uci || uci.length < 4) return '-';
-      const from = uci.slice(0, 2);
-      const to = uci.slice(2, 4);
-      const promotion = uci.length > 4 ? uci[4] : 'q';
+    function parseLegalUci(fen, uci) {
+      if (!uci) return null;
+      const clean = String(uci).trim().toLowerCase();
+      if (clean.length < 4 || clean === '(none)') return null;
+      const from = clean.slice(0, 2);
+      const to = clean.slice(2, 4);
+      const promotion = clean.length > 4 ? clean[4] : 'q';
       const tmp = new Chess(fen);
       const mv = tmp.move({ from, to, promotion });
-      return mv ? mv.san : uci;
+      if (!mv) return null;
+      return { from: mv.from, to: mv.to, san: mv.san };
+    }
+
+    function uciToSan(fen, uci) {
+      const parsed = parseLegalUci(fen, uci);
+      return parsed ? parsed.san : '-';
     }
 
     function sqToCenter(sq) {
@@ -140,23 +152,27 @@
       return { x: col * 100 + 50, y: row * 100 + 50 };
     }
 
+    function hideArrow() {
+      document.getElementById('bestArrowShaft').setAttribute('display', 'none');
+      document.getElementById('bestArrowHead').setAttribute('display', 'none');
+    }
+
     function renderArrow() {
       const shaft = document.getElementById('bestArrowShaft');
       const head = document.getElementById('bestArrowHead');
-      if (!currentBestUci || currentBestUci.length < 4) {
-        shaft.setAttribute('display', 'none');
-        head.setAttribute('display', 'none');
+      const parsed = parseLegalUci(liveGame.fen(), currentBestUci);
+      if (!parsed) {
+        hideArrow();
         return;
       }
 
-      const from = sqToCenter(currentBestUci.slice(0, 2));
-      const to = sqToCenter(currentBestUci.slice(2, 4));
+      const from = sqToCenter(parsed.from);
+      const to = sqToCenter(parsed.to);
       const dx = to.x - from.x;
       const dy = to.y - from.y;
       const len = Math.hypot(dx, dy);
       if (len < 1) {
-        shaft.setAttribute('display', 'none');
-        head.setAttribute('display', 'none');
+        hideArrow();
         return;
       }
 
@@ -195,44 +211,71 @@
 
     async function getEngine() {
       if (engine) return engine;
-      const res = await fetch('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');
-      const url = URL.createObjectURL(new Blob([await res.text()], { type: 'application/javascript' }));
-      engine = new Worker(url);
-      await new Promise((r) => {
-        const fn = (e) => { if (e.data === 'uciok') { engine.removeEventListener('message', fn); r(); } };
-        engine.addEventListener('message', fn);
-        engine.postMessage('uci');
+      if (engineInitPromise) return engineInitPromise;
+      engineInitPromise = (async () => {
+        const res = await fetch('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');
+        const url = URL.createObjectURL(new Blob([await res.text()], { type: 'application/javascript' }));
+        const sf = new Worker(url);
+        await new Promise((r) => {
+          const fn = (e) => {
+            if (String(e.data || '').trim() === 'uciok') {
+              sf.removeEventListener('message', fn);
+              r();
+            }
+          };
+          sf.addEventListener('message', fn);
+          sf.postMessage('uci');
+        });
+        engine = sf;
+        return engine;
+      })().finally(() => {
+        engineInitPromise = null;
       });
-      return engine;
+      return engineInitPromise;
     }
 
     function evalFen(sf, fen, depth) {
       const k = fen + '|' + depth;
       if (cache.has(k)) return Promise.resolve(cache.get(k));
+      const reqId = ++evalSeq;
       return new Promise((resolve) => {
         let score = 0, best = '', done = false;
         const finish = () => {
-          if (done) return; done = true;
+          if (done) return;
+          done = true;
           clearTimeout(t);
           sf.removeEventListener('message', onMsg);
-          const v = { score, best };
-          cache.set(k, v);
+          const legal = parseLegalUci(fen, best);
+          const finalBest = legal ? (best.trim().toLowerCase()) : '';
+          const v = { score, best: finalBest };
+          if (finalBest) cache.set(k, v);
           resolve(v);
         };
-        const t = setTimeout(() => { try { sf.postMessage('stop'); } catch (_) {} finish(); }, 1800);
+        const t = setTimeout(() => {
+          try { sf.postMessage('stop'); } catch (_) {}
+          finish();
+        }, depth >= 7 ? 3600 : 2400);
         const onMsg = (e) => {
-          const s = String(e.data || '');
-          if (s.includes('score cp ')) score = parseInt(s.split('score cp ')[1], 10) || score;
-          if (s.includes('score mate ')) {
-            const m = parseInt(s.split('score mate ')[1], 10) || 1;
-            score = m > 0 ? 9000 : -9000;
+          if (reqId !== evalSeq || done) return;
+          const s = String(e.data || '').trim();
+          if (s.includes('score cp ')) {
+            const val = parseInt(s.split('score cp ')[1], 10);
+            if (!Number.isNaN(val)) score = val;
           }
-          if (s.startsWith('bestmove')) { best = s.split(' ')[1] || ''; finish(); }
+          if (s.includes('score mate ')) {
+            const m = parseInt(s.split('score mate ')[1], 10);
+            if (!Number.isNaN(m)) score = m > 0 ? 9000 : -9000;
+          }
+          if (s.startsWith('bestmove')) {
+            best = (s.split(/\s+/)[1] || '').trim();
+            finish();
+          }
         };
         sf.addEventListener('message', onMsg);
         sf.postMessage('stop');
         sf.postMessage('position fen ' + fen);
-        sf.postMessage('go depth ' + depth + ' movetime 180');
+        const movetime = depth >= 8 ? 900 : depth >= 6 ? 500 : 250;
+        sf.postMessage('go depth ' + depth + ' movetime ' + movetime);
       });
     }
 
@@ -312,13 +355,32 @@
       await afterLiveMove(move);
     }
 
+    async function refreshLiveEval() {
+      const fenTarget = liveGame.fen();
+      const depth = parseInt(document.getElementById('depth').value, 10) || 4;
+      currentBestUci = '';
+      currentBestSan = '-';
+      hideArrow();
+      try {
+        const sf = await getEngine();
+        const curr = await evalFen(sf, fenTarget, depth);
+        if (liveGame.fen() !== fenTarget) return;
+        currentBestUci = curr.best || '';
+        currentBestSan = currentBestUci ? uciToSan(fenTarget, currentBestUci) : '-';
+        renderArrow();
+        renderLiveLog();
+      } catch (_) {}
+    }
+
     async function afterLiveMove(move) {
-      const moveNumber = Math.floor((liveHistory.length) / 2) + 1;
+      const moveNumber = Math.floor(liveHistory.length / 2) + 1;
       const pgnNotation = move.color === 'w' ? `${moveNumber}. ${move.san}` : `${moveNumber}... ${move.san}`;
       const prevBestSan = currentBestSan;
+      const fenAfter = liveGame.fen();
 
       lastMove = { from: move.from, to: move.to };
       currentBestUci = '';
+      currentBestSan = '-';
       renderBoard();
 
       const depth = parseInt(document.getElementById('depth').value, 10) || 4;
@@ -328,10 +390,12 @@
       let curr = { score: 0, best: '' };
       try {
         const sf = await getEngine();
-        curr = await evalFen(sf, liveGame.fen(), depth);
+        curr = await evalFen(sf, fenAfter, depth);
       } catch (_) {
         status.textContent = pgnNotation + ' · sin motor';
       }
+
+      if (liveGame.fen() !== fenAfter) return;
 
       const moverIsWhite = move.color === 'w';
       const whiteScoreAfter = moverIsWhite ? curr.score : -curr.score;
@@ -350,7 +414,7 @@
       liveHistory.push({ color: move.color, kind, text: itemText });
       prevLiveScore = curr.score;
       currentBestUci = curr.best || '';
-      currentBestSan = curr.best ? uciToSan(liveGame.fen(), curr.best) : '-';
+      currentBestSan = currentBestUci ? uciToSan(fenAfter, currentBestUci) : '-';
 
       updateBar(whiteScoreAfter);
       renderBoard();
@@ -384,6 +448,7 @@
       currentBestSan = '-';
       renderBoard();
       renderLiveLog();
+      refreshLiveEval();
     }
 
     function flipBoard() {
@@ -392,6 +457,7 @@
     }
 
     function resetLive() {
+      evalSeq++;
       liveGame = new Chess();
       liveHistory = [];
       lastMove = null;

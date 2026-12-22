@@ -166,8 +166,8 @@
         return;
       }
 
-      const from = sqToCenter(parsed.from);
-      const to = sqToCenter(parsed.to);
+      const from = sqToCenter(parsed.from); // Centro exacto de salida
+      const to = sqToCenter(parsed.to);     // Centro exacto de entrada
       const dx = to.x - from.x;
       const dy = to.y - from.y;
       const len = Math.hypot(dx, dy);
@@ -181,16 +181,11 @@
       const px = -uy;
       const py = ux;
 
-      const headLen = Math.min(28, len * 0.32);
-      const headHalfW = Math.min(13, headLen * 0.48);
-      const startPad = Math.min(20, len * 0.2);
-      const endPad = Math.min(14, len * 0.15);
+      const headLen = Math.min(24, len * 0.28);
+      const headHalfW = Math.min(11, headLen * 0.48);
 
-      const x1 = from.x + ux * startPad;
-      const y1 = from.y + uy * startPad;
-      const tipX = to.x - ux * endPad;
-      const tipY = to.y - uy * endPad;
-
+      const tipX = to.x;
+      const tipY = to.y;
       const baseX = tipX - ux * headLen;
       const baseY = tipY - uy * headLen;
 
@@ -199,8 +194,8 @@
       const rightX = baseX - px * headHalfW;
       const rightY = baseY - py * headHalfW;
 
-      shaft.setAttribute('x1', x1.toFixed(1));
-      shaft.setAttribute('y1', y1.toFixed(1));
+      shaft.setAttribute('x1', from.x.toFixed(1));
+      shaft.setAttribute('y1', from.y.toFixed(1));
       shaft.setAttribute('x2', baseX.toFixed(1));
       shaft.setAttribute('y2', baseY.toFixed(1));
       shaft.removeAttribute('display');

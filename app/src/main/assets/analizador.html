@@ -27,48 +27,15 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    .shell {
-      position: relative;
-      margin: 0;
-      padding: 0 8px 14px;
-      background: transparent !important;
-    }
-
-    .top-fade {
-      position: sticky;
-      top: 0;
-      z-index: 75;
-      margin: 0 -8px 8px;
-      padding: 8px 8px 10px;
-      background: linear-gradient(
-        to bottom,
-        var(--grad-top) 0%,
-        rgba(16, 19, 26, 0) 100%
-      );
-    }
-
+    .shell { position: relative; margin: 0; padding: 0 8px 14px; background: transparent !important; }
+    .top-fade { position: sticky; top: 0; z-index: 75; margin: 0 -8px 8px; padding: 8px 8px 10px; background: linear-gradient(to bottom, var(--grad-top) 0%, rgba(16, 19, 26, 0) 100%); }
     .topbar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; position: relative; }
     .tabs { display: flex; gap: 6px; flex: 1; }
     .tab { flex: 1; padding: 8px; border: 1px solid var(--accent-glow); background: var(--glass-card); color: var(--muted); border-radius: 12px; font-weight: 700; opacity: var(--ctrl-alpha); }
     .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); opacity: 1; }
-
     .gear-btn { width: 38px; height: 36px; flex: 0 0 38px; padding: 0; border-radius: 12px; border: 1.5px solid var(--accent); background: var(--glass-card); color: #fff; font-size: 17px; display: flex; align-items: center; justify-content: center; opacity: var(--ctrl-alpha); }
 
-    .settings-popover {
-      display: none;
-      position: fixed;
-      top: 98px;
-      right: 10px;
-      width: min(334px, calc(100vw - 20px));
-      max-height: calc(100vh - 116px);
-      overflow-y: auto;
-      z-index: 240;
-      padding: 12px;
-      border-radius: 14px;
-      border: 1.5px solid var(--accent);
-      background: #101520;
-      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.78);
-    }
+    .settings-popover { display: none; position: fixed; top: 98px; right: 10px; width: min(334px, calc(100vw - 20px)); max-height: calc(100vh - 116px); overflow-y: auto; z-index: 240; padding: 12px; border-radius: 14px; border: 1.5px solid var(--accent); background: #101520; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.78); }
     .settings-popover.open { display: block; }
     .settings-title { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 700; margin-bottom: 8px; color: #fff; }
     .sec-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin: 10px 0 5px; font-weight: 800; }
@@ -204,6 +171,12 @@
           <option value="normal">Normal (normal.wasm)</option>
         </select>
       </div>
+      <div class="row2">
+        <button id="btnDlEngine" type="button" onclick="triggerEngineDownload()">Descargar</button>
+        <button id="btnDlAllEngines" class="sec" type="button" onclick="triggerDownloadAll()">Todas</button>
+        <button id="btnDelEngine" class="sec" type="button" onclick="triggerEngineDelete()">Borrar</button>
+      </div>
+      <div id="engineDlStatus" style="font-size:11px;color:var(--muted);margin-bottom:6px;">Estado local: verificando...</div>
       <div class="set-row"><span>Depth</span><input id="rngDepth" type="range" min="4" max="20" value="8" oninput="onSfConfigChange()" /><span id="valDepth" class="set-val">d8</span></div>
       <div class="set-row"><span>MultiPV</span><input id="rngMultiPv" type="range" min="1" max="5" value="1" oninput="onSfConfigChange()" /><span id="valMultiPv" class="set-val">1</span></div>
       <div class="set-row"><span>Hash (MB)</span><input id="rngHash" type="range" min="8" max="128" step="8" value="32" oninput="onSfConfigChange()" /><span id="valHash" class="set-val">32MB</span></div>
@@ -297,6 +270,22 @@
     </div>
   </div>
 
+  <div id="firstRunModal" class="promo-modal" style="z-index:400;">
+    <div class="box" style="width:min(340px,92vw);padding:14px;background:#101520;border:1.5px solid var(--accent);opacity:1;">
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">Descargar Stockfish 19 local</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+        Se guardará en <code>files/engine/</code> para usar sin Wi-Fi. Elige una variante o descarga todas:
+      </div>
+      <div class="row2">
+        <button type="button" onclick="startFirstRunDownload('lite')">Lite</button>
+        <button type="button" class="sec" onclick="startFirstRunDownload('single')">Single</button>
+        <button type="button" class="sec" onclick="startFirstRunDownload('normal')">Normal</button>
+      </div>
+      <button type="button" onclick="startFirstRunDownload('all')" style="margin-top:4px;">Descargar todas (Lite + Single + Normal)</button>
+      <div id="firstRunStatus" style="margin-top:8px;font-size:11.5px;color:var(--muted);">Esperando selección...</div>
+    </div>
+  </div>
+
   <script src="./chess.min.js"></script>
   <script>
     const GLYPHS = { wp:'♙',wn:'♘',wb:'♗',wr:'♖',wq:'♕',wk:'♔', bp:'♟',bn:'♞',bb:'♝',br:'♜',bq:'♛',bk:'♚' };
@@ -309,12 +298,12 @@
       { name:'Esmeralda', light:'#e8f1e6', dark:'#3f7d63' },
       { name:'Grafito', light:'#9aa3b2', dark:'#374151' }
     ];
-    const SF_LOCAL_FILES = {
-      lite: { js: './engine/stockfish-19-lite.js', wasm: 'stockfish-19-lite.wasm' },
-      single: { js: './engine/stockfish-19-single.js', wasm: 'stockfish-19-single.wasm' },
-      normal: { js: './engine/stockfish-19.js', wasm: 'stockfish-19.wasm' }
+    const SF_ENGINE_NAMES = {
+      lite:   { js: 'stockfish-19-lite.js',   wasm: 'stockfish-19-lite.wasm' },
+      single: { js: 'stockfish-19-single.js', wasm: 'stockfish-19-single.wasm' },
+      normal: { js: 'stockfish-19.js',        wasm: 'stockfish-19.wasm' }
     };
-    const STORAGE_KEY = 'coach_overlay_cfg_v5';
+    const STORAGE_KEY = 'coach_overlay_cfg_v6';
     const DEFAULT_CFG = {
       hue:210, sat:78, light:46, accent:'#1976d2', sqLight:'#d8c3a5', sqDark:'#769656',
       bgAlpha:22, controlsAlpha:88, sfFlavor:'lite', depth:8, multiPv:1, hash:32,
@@ -323,6 +312,7 @@
     };
 
     let cfg = { ...DEFAULT_CFG };
+    let installedEngines = { lite: false, single: false, normal: false };
     let sfEngine = null, sfFlavorLoaded = '', sfInitPromise = null, sfReady = false, evalSeq = 0;
     const sfCache = new Map();
 
@@ -419,7 +409,7 @@
       cfg.sfFlavor = selSfFlavor.value; cfg.depth = +rngDepth.value; cfg.multiPv = +rngMultiPv.value; cfg.hash = +rngHash.value;
       cfg.threads = +rngThreads.value; cfg.movetime = +rngMovetime.value; cfg.contempt = +rngContempt.value;
       cfg.limitStrength = chkLimitStrength.checked; cfg.sfElo = +rngSfElo.value; cfg.skill = +rngSkill.value;
-      syncInputsFromConfig(); persistConfig();
+      syncInputsFromConfig(); persistConfig(); refreshInstalledEnginesUi();
       if (prev !== cfg.sfFlavor && sfEngine) { try { sfEngine.terminate(); } catch (_) {} sfEngine = null; sfReady = false; sfFlavorLoaded = ''; }
       refreshLiveEval();
     }
@@ -429,7 +419,76 @@
     function setMaiaMode(m){ cfg.maiaMode=m; syncInputsFromConfig(); persistConfig(); refreshMaiaSuggestion(); }
     function onMaiaChange(){ cfg.elo=+rngElo.value; cfg.temp=+rngTemp.value; syncInputsFromConfig(); persistConfig(); refreshMaiaSuggestion(); }
     function onMaiaUrlChange(){ cfg.maiaUrl=txtMaiaUrl.value.trim(); persistConfig(); refreshMaiaSuggestion(); }
-    function resetConfig(){ cfg={...DEFAULT_CFG}; if(sfEngine){try{sfEngine.terminate();}catch(_){} sfEngine=null; sfReady=false; sfFlavorLoaded='';} syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); renderBoard(); renderLiveLog(); refreshLiveEval(); }
+    function resetConfig(){ cfg={...DEFAULT_CFG}; if(sfEngine){try{sfEngine.terminate();}catch(_){} sfEngine=null; sfReady=false; sfFlavorLoaded='';} syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); refreshInstalledEnginesUi(); renderBoard(); renderLiveLog(); refreshLiveEval(); }
+
+    function refreshInstalledEnginesUi() {
+      try {
+        if (window.CoachBridge && typeof window.CoachBridge.getInstalledEnginesJson === 'function') {
+          installedEngines = { ...installedEngines, ...JSON.parse(window.CoachBridge.getInstalledEnginesJson() || '{}') };
+        }
+      } catch (_) {}
+      const f = cfg.sfFlavor || 'lite';
+      const ok = Boolean(installedEngines[f]);
+      engineDlStatus.textContent =
+        `Local (${f}): ${ok ? 'instalado' : 'pendiente'} · lite:${installedEngines.lite?'✓':'-'} single:${installedEngines.single?'✓':'-'} normal:${installedEngines.normal?'✓':'-'}`;
+    }
+    function triggerEngineDownload() {
+      const f = cfg.sfFlavor || 'lite';
+      if (window.CoachBridge && typeof window.CoachBridge.downloadEngine === 'function') {
+        window.CoachBridge.downloadEngine(f);
+      } else {
+        engineDlStatus.textContent = 'CoachBridge no disponible.';
+      }
+    }
+    function triggerDownloadAll() {
+      if (window.CoachBridge && typeof window.CoachBridge.downloadAllEngines === 'function') {
+        window.CoachBridge.downloadAllEngines();
+      }
+    }
+    function triggerEngineDelete() {
+      const f = cfg.sfFlavor || 'lite';
+      if (window.CoachBridge && typeof window.CoachBridge.deleteEngine === 'function') {
+        window.CoachBridge.deleteEngine(f);
+        refreshInstalledEnginesUi();
+      }
+    }
+    function hasAnyLocalEngine() {
+      return Boolean(installedEngines.lite || installedEngines.single || installedEngines.normal);
+    }
+    function checkFirstRunEnginePrompt() {
+      refreshInstalledEnginesUi();
+      if (!hasAnyLocalEngine()) firstRunModal.classList.add('open');
+      else firstRunModal.classList.remove('open');
+    }
+    function startFirstRunDownload(mode) {
+      if (!window.CoachBridge) {
+        firstRunStatus.textContent = 'CoachBridge no disponible.';
+        return;
+      }
+      if (mode === 'all' && typeof window.CoachBridge.downloadAllEngines === 'function') {
+        firstRunStatus.textContent = 'Descargando lite, single y normal...';
+        window.CoachBridge.downloadAllEngines();
+        return;
+      }
+      if (typeof window.CoachBridge.downloadEngine === 'function') {
+        cfg.sfFlavor = mode;
+        syncInputsFromConfig();
+        persistConfig();
+        firstRunStatus.textContent = `Descargando ${mode}...`;
+        window.CoachBridge.downloadEngine(mode);
+      }
+    }
+    window.onEngineDownloadProgress = function(variantId, pct, msg) {
+      refreshInstalledEnginesUi();
+      const text = pct < 0 ? `Error (${variantId}): ${msg}` : `${variantId}: ${pct}% — ${msg}`;
+      engineDlStatus.textContent = text;
+      firstRunStatus.textContent = text;
+      if (pct === 100) {
+        if (sfEngine && sfFlavorLoaded === variantId) { try { sfEngine.terminate(); } catch (_) {} sfEngine = null; sfReady = false; }
+        if (hasAnyLocalEngine()) firstRunModal.classList.remove('open');
+        if (variantId === cfg.sfFlavor) refreshLiveEval();
+      }
+    };
 
     function classifyMove(diff, isBest, isCapture, isCheck, ply, moverPrevScore, afterWhite) {
       if (ply <= 8 && !isCapture && diff >= -85 && Math.abs(moverPrevScore) < 180 && Math.abs(afterWhite) < 220) return { sym:'📖', cls:'sym-bk', kind:'pro' };
@@ -490,9 +549,11 @@
     }
 
     function buildLocalWorker(flavor) {
-      const spec = SF_LOCAL_FILES[flavor] || SF_LOCAL_FILES.lite;
-      const jsUrl = new URL(spec.js, window.location.href).href;
-      const wasmUrl = new URL(`./engine/${spec.wasm}`, window.location.href).href;
+      refreshInstalledEnginesUi();
+      const spec = SF_ENGINE_NAMES[flavor] || SF_ENGINE_NAMES.lite;
+      const base = installedEngines[flavor] ? '/local-engine/' : './engine/';
+      const jsUrl = new URL(`${base}${spec.js}`, window.location.href).href;
+      const wasmUrl = new URL(`${base}${spec.wasm}`, window.location.href).href;
       const bootstrap = `
         self.Module = self.Module || {};
         self.Module.locateFile = function(path) {
@@ -592,6 +653,7 @@
     }
 
     async function refreshLiveEval() {
+      if (!hasAnyLocalEngine()) { liveEstado.textContent = 'Descarga una variante de Stockfish 19 para analizar.'; await refreshMaiaSuggestion(); return; }
       if (liveGame.game_over()) { currentBestUci = ''; currentBestSan = '-'; renderArrows(); syncEndOverlay(); return; }
       const fen = liveGame.fen();
       try {
@@ -609,7 +671,7 @@
         }
         await refreshMaiaSuggestion();
       } catch (err) {
-        liveEstado.textContent = err.message || `Falta stockfish-19 (${cfg.sfFlavor}) en assets/engine.`;
+        liveEstado.textContent = err.message || `Error cargando ${cfg.sfFlavor}.`;
         await refreshMaiaSuggestion();
       }
     }
@@ -749,7 +811,11 @@
     }
 
     window.addEventListener('resize', () => { syncBoardAspect(); renderArrows(); });
-    loadConfig(); renderBoard(); renderLiveLog(); refreshLiveEval();
+    loadConfig();
+    renderBoard();
+    renderLiveLog();
+    checkFirstRunEnginePrompt();
+    refreshLiveEval();
   </script>
 </body>
 </html>

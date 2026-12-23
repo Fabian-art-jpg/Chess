@@ -19,6 +19,9 @@ data class EngineVariantSpec(
 )
 
 object StockfishCatalog {
+    private const val RELEASE_BASE =
+        "https://github.com/nmrugg/stockfish.js/releases/download/v19.0.2"
+
     val order: List<String> = listOf("lite", "single", "normal")
 
     val variants: Map<String, EngineVariantSpec> = mapOf(
@@ -27,13 +30,12 @@ object StockfishCatalog {
             jsName = "stockfish-19-lite.js",
             wasmName = "stockfish-19-lite.wasm",
             jsUrls = listOf(
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.js",
-                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19-lite.js",
-                "https://cdn.jsdelivr.net/npm/stockfish@17.1.0/src/stockfish-17.1-lite-single.js"
+                "$RELEASE_BASE/stockfish-19-lite.js",
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.js"
             ),
             wasmUrls = listOf(
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.wasm",
-                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19-lite.wasm"
+                "$RELEASE_BASE/stockfish-19-lite.wasm",
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.wasm"
             )
         ),
         "single" to EngineVariantSpec(
@@ -41,12 +43,12 @@ object StockfishCatalog {
             jsName = "stockfish-19-single.js",
             wasmName = "stockfish-19-single.wasm",
             jsUrls = listOf(
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-single.js",
-                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19-single.js"
+                "$RELEASE_BASE/stockfish-19-single.js",
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-single.js"
             ),
             wasmUrls = listOf(
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-single.wasm",
-                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19-single.wasm"
+                "$RELEASE_BASE/stockfish-19-single.wasm",
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-single.wasm"
             )
         ),
         "normal" to EngineVariantSpec(
@@ -54,14 +56,12 @@ object StockfishCatalog {
             jsName = "stockfish-19.js",
             wasmName = "stockfish-19.wasm",
             jsUrls = listOf(
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19.js",
-                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19.js",
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish.js"
+                "$RELEASE_BASE/stockfish-19.js",
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19.js"
             ),
             wasmUrls = listOf(
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19.wasm",
-                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19.wasm",
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish.wasm"
+                "$RELEASE_BASE/stockfish-19.wasm",
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19.wasm"
             )
         )
     )
@@ -159,8 +159,8 @@ class EngineDownloadManager(private val context: Context) {
 
     private fun downloadFile(urlStr: String, target: File, onPct: (Int) -> Unit) {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
+            connectTimeout = 20_000
+            readTimeout = 120_000
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "CoachOverlay/1.0 (Android)")
         }

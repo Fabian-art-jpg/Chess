@@ -1,6 +1,10 @@
 package com.coach.liveoverlay
 
 import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
@@ -16,7 +20,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
-import com.coach.liveoverlay.R
 import java.io.File
 
 class OverlayService : Service() {
@@ -30,6 +33,8 @@ class OverlayService : Service() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate() {
         super.onCreate()
+        startAsForeground()
+
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         val localEngineDir = File(filesDir, "engine").apply { mkdirs() }
@@ -91,6 +96,45 @@ class OverlayService : Service() {
 
         webView = wv
         windowManager?.addView(wv, params)
+    }
+
+    private fun startAsForeground() {
+        val channelId = "coach_overlay_channel"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "Coach Overlay",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.createNotificationChannel(channel)
+        }
+
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification: Notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+                .setContentTitle("Coach Overlay activo")
+                .setContentText("Análisis local Stockfish 19 listo")
+                .setSmallIcon(android.R.drawable.ic_menu_compass)
+                .setContentIntent(openIntent)
+                .build()
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+                .setContentTitle("Coach Overlay activo")
+                .setContentText("Análisis local Stockfish 19 listo")
+                .setSmallIcon(android.R.drawable.ic_menu_compass)
+                .setContentIntent(openIntent)
+                .build()
+        }
+
+        startForeground(101, notification)
     }
 
     override fun onDestroy() {

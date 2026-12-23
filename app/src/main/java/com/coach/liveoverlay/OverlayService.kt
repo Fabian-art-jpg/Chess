@@ -52,7 +52,7 @@ class OverlayService : Service() {
 
     private var currentAccentColor: Int = Color.parseColor("#1976D2")
     private var bgAlphaRatio: Float = 0.72f
-    private var controlsAlphaRatio: Float = 0.85f
+    private var controlsAlphaRatio: Float = 0.88f
     private var blurDp: Float = 12f
     private var minimized: Boolean = false
 
@@ -113,7 +113,7 @@ class OverlayService : Service() {
                 bgAlphaRatio = (obj.optDouble("bgAlpha", 72.0) / 100.0).toFloat().coerceIn(0f, 1f)
             }
             if (obj.has("controlsAlpha")) {
-                controlsAlphaRatio = (obj.optDouble("controlsAlpha", 85.0) / 100.0).toFloat().coerceIn(0.15f, 1f)
+                controlsAlphaRatio = (obj.optDouble("controlsAlpha", 88.0) / 100.0).toFloat().coerceIn(0.20f, 1f)
             }
             if (obj.has("blur")) {
                 blurDp = obj.optDouble("blur", 12.0).toFloat().coerceIn(0f, 24f)
@@ -258,7 +258,7 @@ class OverlayService : Service() {
         }
         bubbleRoot?.findViewById<TextView>(R.id.tv_bubble)?.setTextColor(currentAccentColor)
 
-        val ctrlAlpha = controlsAlphaRatio.coerceIn(0.15f, 1f)
+        val ctrlAlpha = controlsAlphaRatio.coerceIn(0.20f, 1f)
         headerLayout?.alpha = ctrlAlpha
         btnMin?.alpha = ctrlAlpha
         btnExit?.alpha = ctrlAlpha
@@ -339,7 +339,7 @@ class OverlayService : Service() {
             val root = windowRoot ?: return
             root.post {
                 bgAlphaRatio = (bgAlphaPercent / 100f).coerceIn(0f, 1f)
-                controlsAlphaRatio = (controlsAlphaPercent / 100f).coerceIn(0.15f, 1f)
+                controlsAlphaRatio = (controlsAlphaPercent / 100f).coerceIn(0.20f, 1f)
                 blurDp = blurValue.toFloat().coerceIn(0f, 24f)
                 applyVisualStyles()
             }

@@ -110,7 +110,7 @@ class OverlayService : Service() {
         val wv = webView ?: return
         val density = resources.displayMetrics.density
         params.height = if (collapsed) {
-            (72 * density).toInt()
+            (52 * density).toInt()
         } else {
             (540 * density).toInt()
         }

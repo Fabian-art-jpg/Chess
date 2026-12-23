@@ -1,160 +1,208 @@
-package com.coach.liveoverlay
+package com.coach.liveoverlay;
 
-import android.annotation.SuppressLint
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.Service
-import android.content.Intent
-import android.graphics.Color
-import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
-import android.os.IBinder
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.view.WindowManager
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.IBinder;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
 
-class OverlayService : Service() {
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
 
-    private lateinit var wm: WindowManager
-    private lateinit var bubble: TextView
-    private lateinit var panel: LinearLayout
-    private lateinit var panelParams: WindowManager.LayoutParams
-    private var isPanelOpen = false
+public class OverlayService extends Service {
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    private static final String CHANNEL_ID = "coach_live_overlay";
+    private static final int NOTIF_ID = 1001;
 
-    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
-    override fun onCreate() {
-        super.onCreate()
-        startForegroundNotification()
-        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+    private WindowManager windowManager;
+    private View overlayRoot;
+    private LinearLayout headerLayout;
+    private WebView webView;
+    private Button btnMin;
+    private Button btnExit;
+    private WindowManager.LayoutParams params;
+    private int currentAccentColor = Color.parseColor("#1976D2");
+    private boolean minimized = false;
 
-        bubble = TextView(this).apply {
-            text = "♞"
-            textSize = 24f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#1976D2"))
-            }
-        }
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        startForegroundServiceNotification();
 
-        val bubbleParams = WindowManager.LayoutParams(
-            130, 130,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 40
-            y = 300
-        }
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        LayoutInflater inflater = LayoutInflater.from(this);
+        overlayRoot = inflater.inflate(R.layout.overlay_layout, null);
+        overlayRoot.setBackgroundColor(Color.TRANSPARENT);
 
-        var initX = 0; var initY = 0
-        var touchX = 0f; var touchY = 0f
-        bubble.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    initX = bubbleParams.x; initY = bubbleParams.y
-                    touchX = event.rawX; touchY = event.rawY
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    bubbleParams.x = initX + (event.rawX - touchX).toInt()
-                    bubbleParams.y = initY + (event.rawY - touchY).toInt()
-                    wm.updateViewLayout(bubble, bubbleParams)
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val moved = kotlin.math.abs(event.rawX - touchX) + kotlin.math.abs(event.rawY - touchY)
-                    if (moved < 15) togglePanel()
-                    true
-                }
-                else -> false
-            }
-        }
-        wm.addView(bubble, bubbleParams)
+        headerLayout = overlayRoot.findViewById(R.id.overlay_header);
+        webView = overlayRoot.findViewById(R.id.webview);
+        btnMin = overlayRoot.findViewById(R.id.btn_min);
+        btnExit = overlayRoot.findViewById(R.id.btn_exit);
 
-        val webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            loadUrl("file:///android_asset/analizador.html")
-        }
+        setupWebView();
+        setupControls();
+        applyAccentToNativeFrame(currentAccentColor);
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#222222"))
-            setPadding(16, 8, 16, 8)
-            val title = TextView(context).apply {
-                text = "Coach Live Overlay"
-                setTextColor(Color.WHITE)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            val closeBtn = Button(context).apply {
-                text = "X"
-                setOnClickListener { togglePanel() }
-            }
-            val exitBtn = Button(context).apply {
-                text = "Salir"
-                setOnClickListener { stopSelf() }
-            }
-            addView(title)
-            addView(closeBtn)
-            addView(exitBtn)
-        }
+        int layoutType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
 
-        panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#111111"))
-            addView(header)
-            addView(webView, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
-            ))
-            visibility = View.GONE
-        }
+        params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                layoutType,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+        );
+        params.format = PixelFormat.TRANSLUCENT;
+        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        params.y = dp(48);
 
-        panelParams = WindowManager.LayoutParams(
-            (resources.displayMetrics.widthPixels * 0.92).toInt(),
-            (resources.displayMetrics.heightPixels * 0.72).toInt(),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.CENTER
-        }
-        wm.addView(panel, panelParams)
+        windowManager.addView(overlayRoot, params);
     }
 
-    private fun togglePanel() {
-        isPanelOpen = !isPanelOpen
-        panel.visibility = if (isPanelOpen) View.VISIBLE else View.GONE
+    private void setupWebView() {
+        webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient());
+        webView.addJavascriptInterface(new CoachBridge(), "CoachBridge");
+        webView.loadUrl("file:///android_asset/analizador.html");
     }
 
-    private fun startForegroundNotification() {
-        val channelId = "live_overlay_channel"
-        val channel = NotificationChannel(channelId, "Coach Live Overlay", NotificationManager.IMPORTANCE_LOW)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        val notif = Notification.Builder(this, channelId)
-            .setContentTitle("Coach Live Overlay activo")
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .build()
-        startForeground(2, notif)
+    private void setupControls() {
+        btnExit.setOnClickListener(v -> {
+            stopForeground(true);
+            stopSelf();
+        });
+
+        btnMin.setOnClickListener(v -> {
+            minimized = !minimized;
+            webView.setVisibility(minimized ? View.GONE : View.VISIBLE);
+            btnMin.setText(minimized ? "+" : "X");
+        });
+
+        headerLayout.setOnTouchListener(new View.OnTouchListener() {
+            private int initialX;
+            private int initialY;
+            private float initialTouchX;
+            private float initialTouchY;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        initialX = params.x;
+                        initialY = params.y;
+                        initialTouchX = event.getRawX();
+                        initialTouchY = event.getRawY();
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        params.x = initialX + (int) (event.getRawX() - initialTouchX);
+                        params.y = initialY + (int) (event.getRawY() - initialTouchY);
+                        if (overlayRoot.isAttachedToWindow()) {
+                            windowManager.updateViewLayout(overlayRoot, params);
+                        }
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        if (::bubble.isInitialized) wm.removeView(bubble)
-        if (::panel.isInitialized) wm.removeView(panel)
+    private void applyAccentToNativeFrame(int accentColor) {
+        currentAccentColor = accentColor;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setColor(Color.parseColor("#B810131A"));
+        bg.setCornerRadius(dp(18));
+        bg.setStroke(dp(2), accentColor);
+        overlayRoot.setBackground(bg);
+
+        if (btnExit != null) {
+            btnExit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void startForegroundServiceNotification() {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Coach Live Overlay",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            nm.createNotificationChannel(channel);
+        }
+
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle("Coach Live Overlay")
+                .setContentText("Overlay activo")
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .setOngoing(true)
+                .build();
+
+        startForeground(NOTIF_ID, notification);
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        if (overlayRoot != null && overlayRoot.isAttachedToWindow() && windowManager != null) {
+            windowManager.removeView(overlayRoot);
+        }
+        if (webView != null) {
+            webView.destroy();
+        }
+    }
+
+    @Nullable
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    public class CoachBridge {
+        @JavascriptInterface
+        public void setAccentColor(final String hexColor) {
+            if (overlayRoot == null) return;
+            overlayRoot.post(() -> {
+                try {
+                    int parsed = Color.parseColor(hexColor.trim());
+                    applyAccentToNativeFrame(parsed);
+                } catch (IllegalArgumentException ignored) {
+                }
+            });
+        }
     }
 }

@@ -327,7 +327,7 @@ class OverlayService : Service() {
                         }
                         val code = conn.responseCode
                         if (code !in 200..299) {
-                            lastError = "HTTP $code en$urlStr"
+                            lastError = "HTTP $code en $urlStr"
                             conn.disconnect()
                             continue
                         }
@@ -345,7 +345,7 @@ class OverlayService : Service() {
                                     val pct = ((total * 100) / contentLen).toInt().coerceIn(0, 99)
                                     mainHandler.post {
                                         overlayView?.evaluateJavascript(
-                                            "window.onEngineDownloadProgress?.('$key',$pct, 'Descargando $key...$pct%');",
+                                            "window.onEngineDownloadProgress?.('$key', $pct, 'Descargando $key... $pct%');",
                                             null
                                         )
                                     }
@@ -379,7 +379,7 @@ class OverlayService : Service() {
                 val cleanErr = lastError.replace("'", "").replace("\n", " ")
                 mainHandler.post {
                     overlayView?.evaluateJavascript(
-                        "window.onEngineDownloadDone?.('$key', false, 'Fallo $key:$cleanErr');",
+                        "window.onEngineDownloadDone?.('$key', false, 'Fallo $key: $cleanErr');",
                         null
                     )
                 }
@@ -393,7 +393,7 @@ class OverlayService : Service() {
             if (!isValidElfBinary(bin)) {
                 mainHandler.post {
                     overlayView?.evaluateJavascript(
-                        "window.onEngineMissing?.('$key', 'Falta el binario ELF de$key. Descárgalo en Configuración (⚙).');",
+                        "window.onEngineMissing?.('$key', 'Falta el binario ELF de $key. Descárgalo en Configuración (⚙).');",
                         null
                     )
                 }
@@ -433,7 +433,7 @@ class OverlayService : Service() {
                         cpValue != null -> {
                             val pawns = cpValue / 100.0
                             val sign = if (pawns >= 0) "+" else ""
-                            "Eval: $sign${"\%.2f".format(pawns)} ($key)"
+                            "Eval: $sign${"%.2f".format(pawns)} ($key)"
                         }
                         else -> "Eval lista ($key)"
                     }
@@ -444,7 +444,7 @@ class OverlayService : Service() {
 
                     mainHandler.post {
                         overlayView?.evaluateJavascript(
-                            "window.receiveEngineEval?.('$key', '$studentSide', '$bestMove',$cpSafe, $mateSafe, '$safeText');",
+                            "window.receiveEngineEval?.('$key', '$studentSide', '$bestMove', $cpSafe, $mateSafe, '$safeText');",
                             null
                         )
                     }

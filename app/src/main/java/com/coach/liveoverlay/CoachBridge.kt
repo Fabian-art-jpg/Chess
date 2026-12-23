@@ -63,6 +63,7 @@ class CoachBridge(
     fun downloadAllEngines() {
         scope.launch {
             val order = StockfishCatalog.order
+            val failed = mutableListOf<String>()
             for ((idx, variantId) in order.withIndex()) {
                 if (downloader.isInstalled(variantId)) {
                     notifyEngineProgress(variantId, 100, "Ya instalada (${idx + 1}/${order.size})")
@@ -73,13 +74,17 @@ class CoachBridge(
                     notifyEngineProgress(variantId, pct, "[${idx + 1}/${order.size}] $msg")
                 }
                 if (res.isFailure) {
-                    notifyEngineProgress(
-                        variantId,
-                        -1,
-                        res.exceptionOrNull()?.message ?: "Error descargando $variantId"
-                    )
-                    return@launch
+                    val err = res.exceptionOrNull()?.message ?: "Error descargando $variantId"
+                    failed.add("$variantId ($err)")
+                    notifyEngineProgress(variantId, -1, err)
                 }
+            }
+            if (failed.isNotEmpty()) {
+                notifyEngineProgress(
+                    order.last(),
+                    -1,
+                    "Completado con fallos: ${failed.joinToString("; ")}"
+                )
             }
         }
     }

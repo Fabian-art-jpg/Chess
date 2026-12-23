@@ -7,8 +7,8 @@
   <style>
     :root {
       --accent: #1976d2;
-      --accent-soft: rgba(25, 118, 210, 0.28);
-      --accent-glow: rgba(25, 118, 210, 0.72);
+      --accent-soft: rgba(25, 118, 210, 0.24);
+      --accent-glow: rgba(25, 118, 210, 0.55);
       --glass-bg: rgba(16, 19, 26, 0.72);
       --glass-card: rgba(28, 32, 42, 0.88);
       --ctrl-alpha: 0.88;
@@ -31,12 +31,14 @@
     .shell {
       position: relative;
       margin: 0;
-      padding: 6px 8px 12px;
+      padding: 12px 8px 14px;
       border-radius: 0 0 14px 14px;
       border: 0;
       background: transparent;
       box-shadow: none;
       overflow: visible;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28px, #000 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 28px, #000 100%);
     }
 
     .topbar {
@@ -56,13 +58,11 @@
       border-radius: 12px;
       font-weight: 700;
       opacity: var(--ctrl-alpha);
-      backdrop-filter: blur(var(--glass-blur));
-      -webkit-backdrop-filter: blur(var(--glass-blur));
     }
     .tab.active {
       background: var(--accent);
       color: #fff;
-      border-color: #fff;
+      border-color: var(--accent);
       opacity: 1;
     }
 
@@ -72,7 +72,7 @@
       flex: 0 0 38px;
       padding: 0;
       border-radius: 12px;
-      border: 1.5px solid #fff;
+      border: 1.5px solid var(--accent);
       background: var(--glass-card);
       color: #fff;
       font-size: 17px;
@@ -95,9 +95,7 @@
       border-radius: 14px;
       border: 1.5px solid var(--accent);
       background: rgba(16, 18, 24, 0.96);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 18px var(--accent-soft);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.65);
     }
     .settings-popover.open { display: block; }
     .settings-title {
@@ -152,7 +150,6 @@
       background: var(--accent);
       border: 2px solid #fff;
       cursor: pointer;
-      box-shadow: 0 0 10px var(--accent-glow);
     }
     .set-row input[type="color"] {
       width: 44px;
@@ -192,7 +189,7 @@
     }
     .mode-btn.active {
       background: var(--accent);
-      border-color: #fff;
+      border-color: var(--accent);
       color: #fff;
     }
 
@@ -211,17 +208,15 @@
       color: #fff;
     }
 
+    /* Bloom suave sin bordes cuadrados ni capas pesadas */
     button,
     .tab,
     .gear-btn,
     .dd-btn,
     .promo-btn {
       position: relative;
-      box-shadow:
-        0 0 0 1px rgba(255, 255, 255, 0.08),
-        0 0 8px var(--accent-soft),
-        inset 0 0 6px rgba(255, 255, 255, 0.06);
-      transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      box-shadow: 0 0 8px var(--accent-soft);
+      transition: box-shadow 0.16s ease, border-color 0.16s ease;
     }
 
     button {
@@ -235,26 +230,17 @@
     .dd-btn {
       background: var(--glass-card);
       border-color: var(--accent-glow);
-      box-shadow:
-        0 0 6px var(--accent-soft),
-        0 0 14px var(--accent-soft);
+      box-shadow: 0 0 6px var(--accent-soft);
     }
-    button:not(.sec):active,
     .tab.active,
     .gear-btn,
     .mode-btn.active {
-      border-color: #fff;
-      box-shadow:
-        0 0 6px var(--accent-glow),
-        0 0 16px var(--accent-glow),
-        0 0 28px var(--accent-soft);
+      border-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
     }
-    button.sec:active,
+    button:active,
     .dd-btn:active {
-      border-color: #fff;
-      box-shadow:
-        0 0 10px var(--accent-glow),
-        0 0 22px var(--accent-soft);
+      box-shadow: 0 0 14px var(--accent-glow);
     }
     button:disabled { opacity: 0.45; }
     textarea { height: 96px; font-family: monospace; font-size: 11.5px; resize: vertical; }
@@ -284,7 +270,7 @@
       border: 1px solid var(--accent);
       border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7), 0 0 14px var(--accent-soft);
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.65);
     }
     .dd.open .dd-menu { display: block; }
     .dd-item {
@@ -317,7 +303,7 @@
       border-radius: 14px;
       overflow: hidden;
       border: 1.5px solid var(--accent);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 14px var(--accent-soft);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
     }
     .board {
       display: grid;
@@ -347,8 +333,8 @@
       user-select: none;
       overflow: visible;
     }
-    .sq.light { background-color: var(--sq-light) !important; color: #111; }
-    .sq.dark { background-color: var(--sq-dark) !important; color: #111; }
+    .sq.light { background-color: var(--sq-light); color: #111; }
+    .sq.dark { background-color: var(--sq-dark); color: #111; }
     .sq.sel { outline: 3px solid #ffeb3b; outline-offset: -3px; z-index: 2; }
     .sq.target { box-shadow: inset 0 0 0 3px rgba(76, 175, 80, 0.92); }
     .sq.last { box-shadow: inset 0 0 0 3px var(--accent); }
@@ -379,7 +365,6 @@
       inset: 0;
       z-index: 25;
       background: rgba(10, 12, 18, 0.84);
-      backdrop-filter: blur(4px);
       align-items: center;
       justify-content: center;
       flex-direction: column;
@@ -635,7 +620,7 @@
     const cache = new Map();
 
     let liveGame = new Chess(), flipped = false, selectedSq = null, legalTargets = new Set();
-    let lastMove = null, lastBadge = null, liveHistory = [], prevLiveScore = 0;
+    let lastMove = null, lastBadge = null, liveHistory = [], prevWhiteScore = 0;
     let currentBestUci = '', currentBestSan = '-', pendingPromo = null, lastFormattedPgn = '';
 
     function todayPgnDate() {
@@ -667,6 +652,17 @@
       const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
       const n = parseInt(full, 16);
       return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+
+    function whitePerspectiveCp(fen, rawCp) {
+      const turn = (fen.split(' ')[1] || 'w');
+      return turn === 'w' ? rawCp : -rawCp;
+    }
+
+    function getMoveDeltaCp(fenBefore, rawBeforeCp, fenAfter, rawAfterCp, moverColor) {
+      const beforeW = whitePerspectiveCp(fenBefore, rawBeforeCp);
+      const afterW = whitePerspectiveCp(fenAfter, rawAfterCp);
+      return moverColor === 'w' ? (afterW - beforeW) : (beforeW - afterW);
     }
 
     function persistConfig() {
@@ -731,8 +727,8 @@
       const r = document.documentElement;
       const ctrlRatio = (cfg.controlsAlpha / 100).toFixed(2);
       r.style.setProperty('--accent', cfg.accent);
-      r.style.setProperty('--accent-soft', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.28)`);
-      r.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.72)`);
+      r.style.setProperty('--accent-soft', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.24)`);
+      r.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.55)`);
       r.style.setProperty('--glass-bg', `rgba(16, 19, 26, ${(cfg.bgAlpha / 100).toFixed(2)})`);
       r.style.setProperty('--glass-card', `rgba(28, 32, 42, ${ctrlRatio})`);
       r.style.setProperty('--ctrl-alpha', ctrlRatio);
@@ -791,18 +787,18 @@
       syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); renderBoard(); renderLiveLog();
     }
 
-    function classifyMove(diff, isBest, isCapture, isCheck, ply, prevScore) {
-      const modeTol = cfg.maiaMode === 'machine' ? 0 : cfg.maiaMode === 'aggressive' ? 25 : Math.max(5, (2400 - cfg.elo) * 0.025);
+    function classifyMove(diff, isBest, isCapture, isCheck, ply, moverPrevScore) {
+      const modeTol = cfg.maiaMode === 'machine' ? 0 : cfg.maiaMode === 'aggressive' ? 20 : Math.max(10, (2200 - cfg.elo) * 0.03);
       const adj = diff + modeTol;
-      if (ply <= 8 && adj > -40 && !isCapture && Math.abs(prevScore) < 120) return { sym: '📖', cls: 'sym-bk', kind: 'pro' };
-      if (adj <= -240) return { sym: '??', cls: 'sym-bl', kind: 'contra' };
-      if (prevScore >= 240 && (prevScore + diff) <= 75) return { sym: '✗', cls: 'sym-ms', kind: 'contra' };
-      if (adj <= -115) return { sym: '?', cls: 'sym-mi', kind: 'contra' };
-      if (adj <= -45) return { sym: '?!', cls: 'sym-in', kind: 'contra' };
+      if (ply <= 8 && adj > -55 && !isCapture && Math.abs(moverPrevScore) < 140) return { sym: '📖', cls: 'sym-bk', kind: 'pro' };
+      if (adj <= -260) return { sym: '??', cls: 'sym-bl', kind: 'contra' };
+      if (moverPrevScore >= 240 && (moverPrevScore + diff) <= 60) return { sym: '✗', cls: 'sym-ms', kind: 'contra' };
+      if (adj <= -135) return { sym: '?', cls: 'sym-mi', kind: 'contra' };
+      if (adj <= -60) return { sym: '?!', cls: 'sym-in', kind: 'contra' };
       if (adj >= 140 || (isBest && (isCapture || isCheck) && adj >= 65)) return { sym: '!!', cls: 'sym-br', kind: 'pro' };
       if (adj >= 55) return { sym: '!', cls: 'sym-gr', kind: 'pro' };
       if (isBest) return { sym: '★', cls: 'sym-be', kind: 'pro' };
-      if (adj >= -18) return { sym: '●', cls: 'sym-ex', kind: 'pro' };
+      if (adj >= -25) return { sym: '●', cls: 'sym-ex', kind: 'pro' };
       return { sym: '✓', cls: 'sym-ok', kind: 'pro' };
     }
 
@@ -1059,6 +1055,11 @@
       const moveNumber = Math.floor(liveHistory.length / 2) + 1;
       const pgnNotation = move.color === 'w' ? `${moveNumber}. ${move.san}` : `${moveNumber}... ${move.san}`;
       const prevBestUci = currentBestUci, prevBestSan = currentBestSan;
+      const fenBefore = liveGame.history({ verbose: true }).length ? (() => {
+        const tmp = new Chess();
+        for (const h of liveGame.history({ verbose: true }).slice(0, -1)) tmp.move(h);
+        return tmp.fen();
+      })() : new Chess().fen();
       const fenAfter = liveGame.fen();
       lastMove = { from: move.from, to: move.to };
       lastBadge = { sq: move.to, sym: '…', cls: 'sym-ok' };
@@ -1082,21 +1083,23 @@
       try { curr = await evalFen(await getEngine(), fenAfter, cfg.depth || 6); } catch (_) {}
       if (liveGame.fen() !== fenAfter) return;
 
-      const diff = (-curr.score) - prevLiveScore;
+      const beforeRaw = move.color === 'w' ? prevWhiteScore : -prevWhiteScore;
+      const diff = getMoveDeltaCp(fenBefore, beforeRaw, fenAfter, curr.score, move.color);
+      const moverPrevScore = move.color === 'w' ? prevWhiteScore : -prevWhiteScore;
       const isBest = prevBestUci && prevBestUci.slice(0, 4) === (move.from + move.to);
-      const badge = classifyMove(diff, isBest, Boolean(move.captured), move.san.includes('+'), liveHistory.length + 1, prevLiveScore);
+      const badge = classifyMove(diff, isBest, Boolean(move.captured), move.san.includes('+'), liveHistory.length + 1, moverPrevScore);
       lastBadge = { sq: move.to, sym: badge.sym, cls: badge.cls };
       const sign = diff >= 0 ? '+' : '';
       const extra = badge.kind === 'contra' && prevBestSan !== '-' ? ` · Mejor: ${prevBestSan}` : '';
       liveHistory.push({ color: move.color, kind: badge.kind, html: `<span class="sym ${badge.cls}">${badge.sym}</span>${pgnNotation} (${sign}${(diff / 100).toFixed(1)})${extra}` });
-      prevLiveScore = curr.score;
+
+      prevWhiteScore = whitePerspectiveCp(fenAfter, curr.score);
       currentBestUci = curr.best || '';
       const p = parseLegalUci(fenAfter, currentBestUci);
       currentBestSan = p ? p.san : '-';
 
-      const whiteCp = move.color === 'w' ? curr.score : -curr.score;
-      document.getElementById('evalBar').style.width = (50 + Math.max(-600, Math.min(600, whiteCp)) / 600 * 45).toFixed(1) + '%';
-      status.textContent = `${pgnNotation} ${badge.sym} · Maia ${cfg.maiaMode} (${cfg.elo}) · ${(whiteCp / 100).toFixed(1)}`;
+      document.getElementById('evalBar').style.width = (50 + Math.max(-600, Math.min(600, prevWhiteScore)) / 600 * 45).toFixed(1) + '%';
+      status.textContent = `${pgnNotation} ${badge.sym} · Maia ${cfg.maiaMode} (${cfg.elo}) · ${(prevWhiteScore / 100).toFixed(1)}`;
       renderBoard(); renderLiveLog(); syncEndOverlay();
     }
 
@@ -1109,7 +1112,9 @@
       for (const r of ranks) {
         for (const f of files) {
           const sq = FILES[f] + (r + 1), piece = liveGame.get(sq), d = document.createElement('div');
-          d.className = 'sq ' + ((r + f) % 2 === 1 ? 'light' : 'dark');
+          const isLight = (r + f) % 2 === 1;
+          d.className = 'sq ' + (isLight ? 'light' : 'dark');
+          d.style.backgroundColor = isLight ? cfg.sqLight : cfg.sqDark;
           if (selectedSq === sq) d.classList.add('sel');
           if (legalTargets.has(sq)) d.classList.add('target');
           if (lastMove && (lastMove.from === sq || lastMove.to === sq)) d.classList.add('last');
@@ -1156,7 +1161,7 @@
 
     function resetLive() {
       evalSeq++; liveGame = new Chess(); liveHistory = []; liveHeaders = defaultHeaders();
-      lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); prevLiveScore = 0; currentBestUci = ''; currentBestSan = '-';
+      lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); prevWhiteScore = 0; currentBestUci = ''; currentBestSan = '-';
       document.getElementById('evalBar').style.width = '50%';
       renderBoard(); renderLiveLog();
       document.getElementById('liveEstado').textContent = 'Listo para clase en vivo.';
@@ -1187,9 +1192,10 @@
         const n = Math.floor(i / 2) + 1, pgnMove = m.color === 'w' ? `${n}. ${m.san}` : `${n}... ${m.san}`;
         if (board.in_checkmate()) { if (include) pros.push(`<span class="sym sym-br">!!</span>${pgnMove} (Jaque mate)`); prev = { score: m.color === 'w' ? 9000 : -9000, best: '' }; continue; }
         const curr = await evalFen(sf, board.fen(), depth);
-        const diff = (-curr.score) - prev.score;
+        const diff = getMoveDeltaCp(fenBefore, prev.score, board.fen(), curr.score, m.color);
+        const moverPrevScore = whitePerspectiveCp(fenBefore, prev.score);
         const isBest = prev.best && prev.best.slice(0, 4) === (m.from + m.to);
-        const badge = classifyMove(diff, isBest, Boolean(m.captured), m.san.includes('+'), i + 1, prev.score);
+        const badge = classifyMove(diff, isBest, Boolean(m.captured), m.san.includes('+'), i + 1, moverPrevScore);
         const bestParsed = parseLegalUci(fenBefore, prev.best);
         const bestSan = bestParsed ? bestParsed.san : '-';
         if (include) {

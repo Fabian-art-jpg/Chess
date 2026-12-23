@@ -286,7 +286,162 @@
     </div>
   </div>
 
-  <script src="./chess.min.js"></script>
+  <script>
+    if (typeof window.Chess === 'undefined') {
+      window.Chess = (function () {
+        const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+        const FILES = ['a','b','c','d','e','f','g','h'];
+        function sqToRC(sq) { const f = FILES.indexOf(sq[0]), r = parseInt(sq[1], 10) - 1; return (f < 0 || r < 0 || f > 7 || r > 7) ? null : { r, c: f }; }
+        function rcToSq(r, c) { return FILES[c] + (r + 1); }
+        class MiniChess {
+          constructor(fen = START_FEN) { this.historyVerbose = []; this.load(fen || START_FEN); }
+          load(fen) {
+            const parts = String(fen || START_FEN).trim().split(/\s+/);
+            const rows = (parts[0] || '').split('/');
+            this.board = Array.from({ length: 8 }, () => Array(8).fill(null));
+            for (let r = 0; r < 8; r++) {
+              let c = 0;
+              for (const ch of (rows[7 - r] || '')) {
+                if (/[1-8]/.test(ch)) c += parseInt(ch, 10);
+                else if (c < 8) { this.board[r][c] = { type: ch.toLowerCase(), color: ch === ch.toUpperCase() ? 'w' : 'b' }; c++; }
+              }
+            }
+            this.turnColor = parts[1] === 'b' ? 'b' : 'w';
+            this.castling = parts[2] || '-';
+            this.ep = parts[3] && parts[3] !== '-' ? parts[3] : null;
+            this.halfmove = parseInt(parts[4] || '0', 10) || 0;
+            this.fullmove = parseInt(parts[5] || '1', 10) || 1;
+            this.historyVerbose = [];
+            return true;
+          }
+          fen() {
+            const rows = [];
+            for (let r = 7; r >= 0; r--) {
+              let empty = 0, line = '';
+              for (let c = 0; c < 8; c++) {
+                const p = this.board[r][c];
+                if (!p) empty++;
+                else { if (empty) { line += empty; empty = 0; } line += p.color === 'w' ? p.type.toUpperCase() : p.type; }
+              }
+              if (empty) line += empty;
+              rows.push(line);
+            }
+            return `${rows.join('/')} ${this.turnColor} ${this.castling || '-'} ${this.ep || '-'} ${this.halfmove} ${this.fullmove}`;
+          }
+          turn() { return this.turnColor; }
+          get(sq) { const p = sqToRC(sq); return p ? this.board[p.r][p.c] : null; }
+          findKing(color) {
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = this.board[r][c]; if (p && p.color === color && p.type === 'k') return { r, c }; }
+            return null;
+          }
+          isSquareAttacked(r, c, byColor) {
+            const pDir = byColor === 'w' ? -1 : 1;
+            for (const dc of [-1, 1]) { const pr = r + pDir, pc = c + dc; if (pr >= 0 && pr < 8 && pc >= 0 && pc < 8) { const p = this.board[pr][pc]; if (p && p.color === byColor && p.type === 'p') return true; } }
+            for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) { const nr = r + dr, nc = c + dc; if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const p = this.board[nr][nc]; if (p && p.color === byColor && p.type === 'n') return true; } }
+            for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) { let nr = r + dr, nc = c + dc; while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const p = this.board[nr][nc]; if (p) { if (p.color === byColor && (p.type === 'b' || p.type === 'q')) return true; break; } nr += dr; nc += dc; } }
+            for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) { let nr = r + dr, nc = c + dc; while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const p = this.board[nr][nc]; if (p) { if (p.color === byColor && (p.type === 'r' || p.type === 'q')) return true; break; } nr += dr; nc += dc; } }
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const nr = r + dr, nc = c + dc; if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const p = this.board[nr][nc]; if (p && p.color === byColor && p.type === 'k') return true; } }
+            return false;
+          }
+          in_check(color = this.turnColor) { const k = this.findKing(color); return k ? this.isSquareAttacked(k.r, k.c, color === 'w' ? 'b' : 'w') : false; }
+          pseudoMoves(filterSq = null) {
+            const moves = [], color = this.turnColor, enemy = color === 'w' ? 'b' : 'w';
+            const push = (r1, c1, r2, c2, promo = null, cap = null, flags = '') => { const from = rcToSq(r1, c1), to = rcToSq(r2, c2); if (filterSq && from !== filterSq) return; moves.push({ from, to, r1, c1, r2, c2, color, piece: this.board[r1][c1].type, captured: cap, promotion: promo, flags }); };
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+              const p = this.board[r][c]; if (!p || p.color !== color) continue;
+              if (p.type === 'p') {
+                const dir = color === 'w' ? 1 : -1, startR = color === 'w' ? 1 : 6, promoR = color === 'w' ? 7 : 0, nr = r + dir;
+                if (nr >= 0 && nr < 8 && !this.board[nr][c]) {
+                  if (nr === promoR) for (const pr of ['q','r','b','n']) push(r, c, nr, c, pr, null, 'p');
+                  else { push(r, c, nr, c, null, null, ''); if (r === startR && !this.board[r + 2*dir][c]) push(r, c, r + 2*dir, c, null, null, 'b'); }
+                }
+                for (const dc of [-1, 1]) {
+                  const nc = c + dc; if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+                  const target = this.board[nr][nc], toSq = rcToSq(nr, nc);
+                  if (target && target.color === enemy) { if (nr === promoR) for (const pr of ['q','r','b','n']) push(r, c, nr, nc, pr, target.type, 'cp'); else push(r, c, nr, nc, null, target.type, 'c'); }
+                  else if (this.ep === toSq) push(r, c, nr, nc, null, 'p', 'e');
+                }
+              } else if (p.type === 'n') {
+                for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) { const nr = r + dr, nc = c + dc; if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue; const t = this.board[nr][nc]; if (!t) push(r, c, nr, nc); else if (t.color === enemy) push(r, c, nr, nc, null, t.type, 'c'); }
+              } else if (p.type === 'b' || p.type === 'r' || p.type === 'q') {
+                const dirs = []; if (p.type !== 'r') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]); if (p.type !== 'b') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+                for (const [dr, dc] of dirs) { let nr = r + dr, nc = c + dc; while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) { const t = this.board[nr][nc]; if (!t) push(r, c, nr, nc); else { if (t.color === enemy) push(r, c, nr, nc, null, t.type, 'c'); break; } nr += dr; nc += dc; } }
+              } else if (p.type === 'k') {
+                for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const nr = r + dr, nc = c + dc; if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue; const t = this.board[nr][nc]; if (!t) push(r, c, nr, nc); else if (t.color === enemy) push(r, c, nr, nc, null, t.type, 'c'); }
+                const baseR = color === 'w' ? 0 : 7;
+                if (r === baseR && c === 4 && !this.isSquareAttacked(baseR, 4, enemy)) {
+                  const kFlag = color === 'w' ? 'K' : 'k', qFlag = color === 'w' ? 'Q' : 'q';
+                  if (this.castling.includes(kFlag) && !this.board[baseR][5] && !this.board[baseR][6] && !this.isSquareAttacked(baseR, 5, enemy) && !this.isSquareAttacked(baseR, 6, enemy)) push(baseR, 4, baseR, 6, null, null, 'k');
+                  if (this.castling.includes(qFlag) && !this.board[baseR][3] && !this.board[baseR][2] && !this.board[baseR][1] && !this.isSquareAttacked(baseR, 3, enemy) && !this.isSquareAttacked(baseR, 2, enemy)) push(baseR, 4, baseR, 2, null, null, 'q');
+                }
+              }
+            }
+            return moves;
+          }
+          applyRaw(m) {
+            const snap = { fen: this.fen() };
+            const piece = this.board[m.r1][m.c1];
+            this.board[m.r1][m.c1] = null;
+            if (m.flags.includes('e')) this.board[m.r1][m.c2] = null;
+            this.board[m.r2][m.c2] = m.promotion ? { type: m.promotion, color: piece.color } : piece;
+            if (m.flags === 'k') { this.board[m.r2][5] = this.board[m.r2][7]; this.board[m.r2][7] = null; }
+            if (m.flags === 'q') { this.board[m.r2][3] = this.board[m.r2][0]; this.board[m.r2][0] = null; }
+            this.ep = m.flags === 'b' ? rcToSq((m.r1 + m.r2) >> 1, m.c1) : null;
+            let cStr = this.castling.replace('-', '');
+            if (piece.type === 'k') cStr = cStr.replace(piece.color === 'w' ? /[KQ]/g : /[kq]/g, '');
+            if (m.from === 'h1' || m.to === 'h1') cStr = cStr.replace('K', '');
+            if (m.from === 'a1' || m.to === 'a1') cStr = cStr.replace('Q', '');
+            if (m.from === 'h8' || m.to === 'h8') cStr = cStr.replace('k', '');
+            if (m.from === 'a8' || m.to === 'a8') cStr = cStr.replace('q', '');
+            this.castling = cStr || '-';
+            this.halfmove = (piece.type === 'p' || m.captured) ? 0 : this.halfmove + 1;
+            if (this.turnColor === 'b') this.fullmove++;
+            this.turnColor = this.turnColor === 'w' ? 'b' : 'w';
+            return snap;
+          }
+          undoRaw(m, snap) { this.load(snap.fen); return m; }
+          moves(opts = {}) {
+            const sq = opts.square || null, legal = [];
+            for (const m of this.pseudoMoves(sq)) {
+              const snap = this.applyRaw(m), illegal = this.in_check(m.color); this.undoRaw(m, snap);
+              if (illegal) continue;
+              const chk = (() => { const s = this.applyRaw(m); const c = this.in_check(this.turnColor); this.undoRaw(m, s); return c; })();
+              const san = m.flags === 'k' ? 'O-O' : m.flags === 'q' ? 'O-O-O' : (m.piece === 'p' ? (m.captured ? m.from[0] + 'x' : '') : m.piece.toUpperCase()) + m.to + (m.promotion ? '=' + m.promotion.toUpperCase() : '') + (chk ? '+' : '');
+              legal.push(opts.verbose ? { ...m, san } : san);
+            }
+            return legal;
+          }
+          move(input, opts = {}) {
+            const legal = this.moves({ verbose: true });
+            let chosen = null;
+            if (typeof input === 'string') {
+              const clean = input.trim().replace(/[+#?!]+$/g, '');
+              chosen = legal.find(m => m.san.replace(/[+#]+$/g, '') === clean) || (opts.sloppy ? legal.find(m => (m.from + m.to + (m.promotion || '')).toLowerCase() === clean.toLowerCase()) : null);
+            } else if (input && input.from && input.to) {
+              const promo = (input.promotion || 'q').toLowerCase();
+              chosen = legal.find(m => m.from === input.from && m.to === input.to && (!m.promotion || m.promotion === promo)) || legal.find(m => m.from === input.from && m.to === input.to);
+            }
+            if (!chosen) return null;
+            this.applyRaw(chosen); this.historyVerbose.push(chosen); return chosen;
+          }
+          undo() {
+            const last = this.historyVerbose.pop(); if (!last) return null;
+            const copy = [...this.historyVerbose]; this.load(START_FEN);
+            for (const m of copy) { this.applyRaw(m); this.historyVerbose.push(m); }
+            return last;
+          }
+          history(opts = {}) { return opts.verbose ? [...this.historyVerbose] : this.historyVerbose.map(m => m.san); }
+          in_checkmate() { return this.in_check(this.turnColor) && this.moves().length === 0; }
+          in_stalemate() { return !this.in_check(this.turnColor) && this.moves().length === 0; }
+          insufficient_material() { const pieces = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const p = this.board[r][c]; if (p && p.type !== 'k') pieces.push(p); } return pieces.length === 0 || (pieces.length === 1 && (pieces[0].type === 'b' || pieces[0].type === 'n')); }
+          in_threefold_repetition() { return false; }
+          in_draw() { return this.in_stalemate() || this.insufficient_material() || this.halfmove >= 100; }
+          game_over() { return this.in_checkmate() || this.in_draw(); }
+        }
+        return MiniChess;
+      })();
+    }
+  </script>
   <script>
     const GLYPHS = { wp:'♙',wn:'♘',wb:'♗',wr:'♖',wq:'♕',wk:'♔', bp:'♟',bn:'♞',bb:'♝',br:'♜',bq:'♛',bk:'♚' };
     const FILES = ['a','b','c','d','e','f','g','h'];
@@ -322,13 +477,8 @@
     let pendingPromo = null, lastFormattedPgn = '';
     let liveHeaders = defaultHeaders();
 
-    function todayPgnDate() {
-      const d = new Date();
-      return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
-    }
-    function defaultHeaders() {
-      return { Event:'?', Site:'?', Date:todayPgnDate(), Round:'?', White:'?', Black:'?', Result:'*', WhiteElo:'?', BlackElo:'?', Termination:'En curso' };
-    }
+    function todayPgnDate() { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`; }
+    function defaultHeaders() { return { Event:'?', Site:'?', Date:todayPgnDate(), Round:'?', White:'?', Black:'?', Result:'*', WhiteElo:'?', BlackElo:'?', Termination:'En curso' }; }
     function hslToHex(h,s,l){ s/=100; l/=100; const k=n=>(n+h/30)%12; const a=s*Math.min(l,1-l); const f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1))); const x=v=>Math.round(v*255).toString(16).padStart(2,'0'); return '#'+x(f(0))+x(f(8))+x(f(4)); }
     function hexToRgb(hex){ const c=(hex||'#1976d2').replace('#',''); const n=parseInt(c.length===3?c.split('').map(v=>v+v).join(''):c,16); return {r:(n>>16)&255,g:(n>>8)&255,b:n&255}; }
     function whitePerspectiveCp(fen, rawCp){ return (fen.split(' ')[1]||'w')==='w' ? rawCp : -rawCp; }
@@ -346,10 +496,8 @@
       if (raw) { try { cfg = { ...DEFAULT_CFG, ...JSON.parse(raw) }; } catch (_) {} }
       syncInputsFromConfig(); applyConfigVisuals();
     }
-
     function syncInputsFromConfig() {
-      selSfFlavor.value = cfg.sfFlavor;
-      rngDepth.value = cfg.depth; rngMultiPv.value = cfg.multiPv; rngHash.value = cfg.hash;
+      selSfFlavor.value = cfg.sfFlavor; rngDepth.value = cfg.depth; rngMultiPv.value = cfg.multiPv; rngHash.value = cfg.hash;
       rngThreads.value = cfg.threads; rngMovetime.value = cfg.movetime; rngContempt.value = cfg.contempt;
       chkLimitStrength.checked = Boolean(cfg.limitStrength); rngSfElo.value = cfg.sfElo; rngSkill.value = cfg.skill;
       valDepth.textContent = `d${cfg.depth}`; valMultiPv.textContent = `${cfg.multiPv}`; valHash.textContent = `${cfg.hash}MB`;
@@ -370,45 +518,26 @@
       btnDepth.querySelector('span').textContent = `SF19 · d${cfg.depth}`;
       document.querySelectorAll('#ddDepth .dd-item').forEach(el => el.classList.toggle('active', Number(el.dataset.val) === Number(cfg.depth)));
     }
-
     function applyConfigVisuals() {
       const rgb = hexToRgb(cfg.accent), r = document.documentElement;
       const ctrl = (cfg.controlsAlpha/100).toFixed(2), topA = (Math.min(0.6, cfg.bgAlpha/100)).toFixed(2);
-      r.style.setProperty('--accent', cfg.accent);
-      r.style.setProperty('--accent-soft', `rgba(${rgb.r},${rgb.g},${rgb.b},0.24)`);
-      r.style.setProperty('--accent-glow', `rgba(${rgb.r},${rgb.g},${rgb.b},0.55)`);
-      r.style.setProperty('--grad-top', `rgba(16,19,26,${topA})`);
-      r.style.setProperty('--glass-card', `rgba(28,32,42,${ctrl})`);
-      r.style.setProperty('--ctrl-alpha', ctrl);
-      r.style.setProperty('--sq-light', cfg.sqLight);
-      r.style.setProperty('--sq-dark', cfg.sqDark);
+      r.style.setProperty('--accent', cfg.accent); r.style.setProperty('--accent-soft', `rgba(${rgb.r},${rgb.g},${rgb.b},0.24)`);
+      r.style.setProperty('--accent-glow', `rgba(${rgb.r},${rgb.g},${rgb.b},0.55)`); r.style.setProperty('--grad-top', `rgba(16,19,26,${topA})`);
+      r.style.setProperty('--glass-card', `rgba(28,32,42,${ctrl})`); r.style.setProperty('--ctrl-alpha', ctrl);
+      r.style.setProperty('--sq-light', cfg.sqLight); r.style.setProperty('--sq-dark', cfg.sqDark);
       renderPalette(); renderBoardPresets();
     }
-
     function renderPalette() {
       paletteGrid.innerHTML = '';
-      for (const hex of SWATCHES) {
-        const b = document.createElement('button'); b.type = 'button';
-        b.className = 'swatch' + (hex.toLowerCase() === cfg.accent.toLowerCase() ? ' active' : '');
-        b.style.background = hex;
-        b.onclick = () => { cfg.accent = hex; applyConfigVisuals(); persistConfig(); };
-        paletteGrid.appendChild(b);
-      }
+      for (const hex of SWATCHES) { const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch' + (hex.toLowerCase() === cfg.accent.toLowerCase() ? ' active' : ''); b.style.background = hex; b.onclick = () => { cfg.accent = hex; applyConfigVisuals(); persistConfig(); }; paletteGrid.appendChild(b); }
     }
     function renderBoardPresets() {
       boardPresets.innerHTML = '';
-      for (const p of BOARD_PRESETS) {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'b-preset'; b.title = p.name;
-        b.innerHTML = `<span style="background:${p.light}"></span><span style="background:${p.dark}"></span>`;
-        b.onclick = () => { cfg.sqLight = p.light; cfg.sqDark = p.dark; syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); renderBoard(); };
-        boardPresets.appendChild(b);
-      }
+      for (const p of BOARD_PRESETS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'b-preset'; b.title = p.name; b.innerHTML = `<span style="background:${p.light}"></span><span style="background:${p.dark}"></span>`; b.onclick = () => { cfg.sqLight = p.light; cfg.sqDark = p.dark; syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); renderBoard(); }; boardPresets.appendChild(b); }
     }
     function onSfConfigChange() {
-      const prev = cfg.sfFlavor;
-      cfg.sfFlavor = selSfFlavor.value; cfg.depth = +rngDepth.value; cfg.multiPv = +rngMultiPv.value; cfg.hash = +rngHash.value;
-      cfg.threads = +rngThreads.value; cfg.movetime = +rngMovetime.value; cfg.contempt = +rngContempt.value;
-      cfg.limitStrength = chkLimitStrength.checked; cfg.sfElo = +rngSfElo.value; cfg.skill = +rngSkill.value;
+      const prev = cfg.sfFlavor; cfg.sfFlavor = selSfFlavor.value; cfg.depth = +rngDepth.value; cfg.multiPv = +rngMultiPv.value; cfg.hash = +rngHash.value;
+      cfg.threads = +rngThreads.value; cfg.movetime = +rngMovetime.value; cfg.contempt = +rngContempt.value; cfg.limitStrength = chkLimitStrength.checked; cfg.sfElo = +rngSfElo.value; cfg.skill = +rngSkill.value;
       syncInputsFromConfig(); persistConfig(); refreshInstalledEnginesUi();
       if (prev !== cfg.sfFlavor && sfEngine) { try { sfEngine.terminate(); } catch (_) {} sfEngine = null; sfReady = false; sfFlavorLoaded = ''; }
       refreshLiveEval();
@@ -422,67 +551,24 @@
     function resetConfig(){ cfg={...DEFAULT_CFG}; if(sfEngine){try{sfEngine.terminate();}catch(_){} sfEngine=null; sfReady=false; sfFlavorLoaded='';} syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); refreshInstalledEnginesUi(); renderBoard(); renderLiveLog(); refreshLiveEval(); }
 
     function refreshInstalledEnginesUi() {
-      try {
-        if (window.CoachBridge && typeof window.CoachBridge.getInstalledEnginesJson === 'function') {
-          installedEngines = { ...installedEngines, ...JSON.parse(window.CoachBridge.getInstalledEnginesJson() || '{}') };
-        }
-      } catch (_) {}
-      const f = cfg.sfFlavor || 'lite';
-      const ok = Boolean(installedEngines[f]);
-      engineDlStatus.textContent =
-        `Local (${f}): ${ok ? 'instalado' : 'pendiente'} · lite:${installedEngines.lite?'✓':'-'} single:${installedEngines.single?'✓':'-'} normal:${installedEngines.normal?'✓':'-'}`;
+      try { if (window.CoachBridge && typeof window.CoachBridge.getInstalledEnginesJson === 'function') installedEngines = { ...installedEngines, ...JSON.parse(window.CoachBridge.getInstalledEnginesJson() || '{}') }; } catch (_) {}
+      const f = cfg.sfFlavor || 'lite', ok = Boolean(installedEngines[f]);
+      engineDlStatus.textContent = `Local (${f}): ${ok ? 'instalado' : 'pendiente'} · lite:${installedEngines.lite?'✓':'-'} single:${installedEngines.single?'✓':'-'} normal:${installedEngines.normal?'✓':'-'}`;
     }
-    function triggerEngineDownload() {
-      const f = cfg.sfFlavor || 'lite';
-      if (window.CoachBridge && typeof window.CoachBridge.downloadEngine === 'function') {
-        window.CoachBridge.downloadEngine(f);
-      } else {
-        engineDlStatus.textContent = 'CoachBridge no disponible.';
-      }
-    }
-    function triggerDownloadAll() {
-      if (window.CoachBridge && typeof window.CoachBridge.downloadAllEngines === 'function') {
-        window.CoachBridge.downloadAllEngines();
-      }
-    }
-    function triggerEngineDelete() {
-      const f = cfg.sfFlavor || 'lite';
-      if (window.CoachBridge && typeof window.CoachBridge.deleteEngine === 'function') {
-        window.CoachBridge.deleteEngine(f);
-        refreshInstalledEnginesUi();
-      }
-    }
-    function hasAnyLocalEngine() {
-      return Boolean(installedEngines.lite || installedEngines.single || installedEngines.normal);
-    }
-    function checkFirstRunEnginePrompt() {
-      refreshInstalledEnginesUi();
-      if (!hasAnyLocalEngine()) firstRunModal.classList.add('open');
-      else firstRunModal.classList.remove('open');
-    }
+    function triggerEngineDownload() { const f = cfg.sfFlavor || 'lite'; if (window.CoachBridge && typeof window.CoachBridge.downloadEngine === 'function') window.CoachBridge.downloadEngine(f); else engineDlStatus.textContent = 'CoachBridge no disponible.'; }
+    function triggerDownloadAll() { if (window.CoachBridge && typeof window.CoachBridge.downloadAllEngines === 'function') window.CoachBridge.downloadAllEngines(); }
+    function triggerEngineDelete() { const f = cfg.sfFlavor || 'lite'; if (window.CoachBridge && typeof window.CoachBridge.deleteEngine === 'function') { window.CoachBridge.deleteEngine(f); refreshInstalledEnginesUi(); } }
+    function hasAnyLocalEngine() { return Boolean(installedEngines.lite || installedEngines.single || installedEngines.normal); }
+    function checkFirstRunEnginePrompt() { refreshInstalledEnginesUi(); if (!hasAnyLocalEngine()) firstRunModal.classList.add('open'); else firstRunModal.classList.remove('open'); }
     function startFirstRunDownload(mode) {
-      if (!window.CoachBridge) {
-        firstRunStatus.textContent = 'CoachBridge no disponible.';
-        return;
-      }
-      if (mode === 'all' && typeof window.CoachBridge.downloadAllEngines === 'function') {
-        firstRunStatus.textContent = 'Descargando lite, single y normal...';
-        window.CoachBridge.downloadAllEngines();
-        return;
-      }
-      if (typeof window.CoachBridge.downloadEngine === 'function') {
-        cfg.sfFlavor = mode;
-        syncInputsFromConfig();
-        persistConfig();
-        firstRunStatus.textContent = `Descargando ${mode}...`;
-        window.CoachBridge.downloadEngine(mode);
-      }
+      if (!window.CoachBridge) { firstRunStatus.textContent = 'CoachBridge no disponible.'; return; }
+      if (mode === 'all' && typeof window.CoachBridge.downloadAllEngines === 'function') { firstRunStatus.textContent = 'Descargando lite, single y normal...'; window.CoachBridge.downloadAllEngines(); return; }
+      if (typeof window.CoachBridge.downloadEngine === 'function') { cfg.sfFlavor = mode; syncInputsFromConfig(); persistConfig(); firstRunStatus.textContent = `Descargando ${mode}...`; window.CoachBridge.downloadEngine(mode); }
     }
     window.onEngineDownloadProgress = function(variantId, pct, msg) {
       refreshInstalledEnginesUi();
       const text = pct < 0 ? `Error (${variantId}): ${msg}` : `${variantId}: ${pct}% — ${msg}`;
-      engineDlStatus.textContent = text;
-      firstRunStatus.textContent = text;
+      engineDlStatus.textContent = text; firstRunStatus.textContent = text;
       if (pct === 100) {
         if (sfEngine && sfFlavorLoaded === variantId) { try { sfEngine.terminate(); } catch (_) {} sfEngine = null; sfReady = false; }
         if (hasAnyLocalEngine()) firstRunModal.classList.remove('open');
@@ -531,10 +617,8 @@
     async function onSquareClick(sq){ if(liveGame.game_over()){syncEndOverlay();return;} if(selectedSq&&legalTargets.has(sq)){ const from=selectedSq; if(isPromotionMove(from,sq)){pendingPromo={from,to:sq};promoModal.classList.add('open');return;} const mv=liveGame.move({from,to:sq,promotion:'q'}); selectedSq=null; legalTargets.clear(); if(mv){await afterLiveMove(mv);return;} } const p=liveGame.get(sq); if(p&&p.color===liveGame.turn()){ const ms=liveGame.moves({square:sq,verbose:true}); selectedSq=ms.length?sq:null; legalTargets=new Set(ms.map(m=>m.to)); } else { selectedSq=null; legalTargets.clear(); } renderBoard(); }
     function parseLegalUci(fen, uci){ if(!uci) return null; const c=String(uci).trim().toLowerCase(); if(c.length<4||c==='(none)') return null; const tmp=new Chess(fen); const mv=tmp.move({from:c.slice(0,2),to:c.slice(2,4),promotion:c.length>4?c[4]:'q'}); return mv?{from:mv.from,to:mv.to,san:mv.san}:null; }
     function sqToCenter(sq){ const f=FILES.indexOf(sq[0]), r=parseInt(sq[1],10)-1; return {x:(flipped?7-f:f)*100+50, y:(flipped?r:7-r)*100+50}; }
-
     function setSvgArrow(shaftId, headId, uci) {
-      const shaft = document.getElementById(shaftId), head = document.getElementById(headId);
-      const p = parseLegalUci(liveGame.fen(), uci);
+      const shaft = document.getElementById(shaftId), head = document.getElementById(headId), p = parseLegalUci(liveGame.fen(), uci);
       if (!p) { shaft.setAttribute('display','none'); head.setAttribute('display','none'); return; }
       const a = sqToCenter(p.from), b = sqToCenter(p.to), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
       if (len < 1) { shaft.setAttribute('display','none'); head.setAttribute('display','none'); return; }
@@ -542,11 +626,7 @@
       shaft.setAttribute('x1',a.x.toFixed(1)); shaft.setAttribute('y1',a.y.toFixed(1)); shaft.setAttribute('x2',bx.toFixed(1)); shaft.setAttribute('y2',by.toFixed(1)); shaft.removeAttribute('display');
       head.setAttribute('points',`${b.x.toFixed(1)},${b.y.toFixed(1)} ${(bx+px*hw).toFixed(1)},${(by+py*hw).toFixed(1)} ${(bx-px*hw).toFixed(1)},${(by-py*hw).toFixed(1)}`); head.removeAttribute('display');
     }
-    function renderArrows() {
-      syncBoardAspect();
-      setSvgArrow('maiaArrowShaft', 'maiaArrowHead', currentMaiaUci && currentMaiaUci !== currentBestUci ? currentMaiaUci : '');
-      setSvgArrow('bestArrowShaft', 'bestArrowHead', currentBestUci);
-    }
+    function renderArrows() { syncBoardAspect(); setSvgArrow('maiaArrowShaft', 'maiaArrowHead', currentMaiaUci && currentMaiaUci !== currentBestUci ? currentMaiaUci : ''); setSvgArrow('bestArrowShaft', 'bestArrowHead', currentBestUci); }
 
     function buildLocalWorker(flavor) {
       refreshInstalledEnginesUi();
@@ -554,17 +634,9 @@
       const base = installedEngines[flavor] ? '/local-engine/' : './engine/';
       const jsUrl = new URL(`${base}${spec.js}`, window.location.href).href;
       const wasmUrl = new URL(`${base}${spec.wasm}`, window.location.href).href;
-      const bootstrap = `
-        self.Module = self.Module || {};
-        self.Module.locateFile = function(path) {
-          if (path && path.endsWith('.wasm')) return ${JSON.stringify(wasmUrl)};
-          return path;
-        };
-        importScripts(${JSON.stringify(jsUrl)});
-      `;
+      const bootstrap = `self.Module = self.Module || {}; self.Module.locateFile = function(path){ if(path && path.endsWith('.wasm')) return ${JSON.stringify(wasmUrl)}; return path; }; importScripts(${JSON.stringify(jsUrl)});`;
       return new Worker(URL.createObjectURL(new Blob([bootstrap], { type: 'application/javascript' })));
     }
-
     async function getLocalStockfish19() {
       const flavor = cfg.sfFlavor || 'lite';
       if (sfEngine && sfFlavorLoaded === flavor && sfReady) return sfEngine;
@@ -573,203 +645,99 @@
         const worker = buildLocalWorker(flavor);
         await new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error(`Timeout UCI (${flavor})`)), 8000);
-          const fn = e => {
-            if (String(e.data || '').trim() === 'uciok') {
-              clearTimeout(timer); worker.removeEventListener('message', fn); resolve();
-            }
-          };
-          worker.addEventListener('message', fn);
-          worker.postMessage('uci');
+          const fn = e => { if (String(e.data || '').trim() === 'uciok') { clearTimeout(timer); worker.removeEventListener('message', fn); resolve(); } };
+          worker.addEventListener('message', fn); worker.postMessage('uci');
         });
-        sfEngine = worker; sfFlavorLoaded = flavor; sfReady = true;
-        return sfEngine;
+        sfEngine = worker; sfFlavorLoaded = flavor; sfReady = true; return sfEngine;
       })().finally(() => { sfInitPromise = null; });
       return sfInitPromise;
     }
-
     function applySfOptions(sf) {
-      sf.postMessage(`setoption name MultiPV value ${cfg.multiPv || 1}`);
-      sf.postMessage(`setoption name Hash value ${cfg.hash || 32}`);
-      sf.postMessage(`setoption name Threads value ${cfg.threads || 1}`);
-      sf.postMessage(`setoption name Contempt value ${cfg.contempt || 0}`);
-      sf.postMessage(`setoption name Skill Level value ${cfg.skill ?? 20}`);
-      sf.postMessage(`setoption name UCI_LimitStrength value ${cfg.limitStrength ? 'true' : 'false'}`);
+      sf.postMessage(`setoption name MultiPV value ${cfg.multiPv || 1}`); sf.postMessage(`setoption name Hash value ${cfg.hash || 32}`);
+      sf.postMessage(`setoption name Threads value ${cfg.threads || 1}`); sf.postMessage(`setoption name Contempt value ${cfg.contempt || 0}`);
+      sf.postMessage(`setoption name Skill Level value ${cfg.skill ?? 20}`); sf.postMessage(`setoption name UCI_LimitStrength value ${cfg.limitStrength ? 'true' : 'false'}`);
       if (cfg.limitStrength) sf.postMessage(`setoption name UCI_Elo value ${cfg.sfElo || 2800}`);
     }
-
     function evalStockfish19(sf, fen, depth) {
       const key = `${fen}|${depth}|${cfg.sfFlavor}|${cfg.multiPv}|${cfg.hash}|${cfg.threads}|${cfg.contempt}|${cfg.limitStrength ? cfg.sfElo : 'max'}|${cfg.skill}`;
       if (sfCache.has(key)) return Promise.resolve(sfCache.get(key));
-      const req = ++evalSeq;
-      const movetime = Math.max(200, Number(cfg.movetime) || 700);
+      const req = ++evalSeq, movetime = Math.max(200, Number(cfg.movetime) || 700);
       return new Promise(resolve => {
         let score = 0, best = '', done = false, timedOut = false, gotScore = false;
-        const finish = () => {
-          if (done) return; done = true; clearTimeout(t); sf.removeEventListener('message', onMsg);
-          const chosen = parseLegalUci(fen, best) ? best.trim().toLowerCase() : '';
-          const v = { score, best: chosen, valid: Boolean(chosen) && gotScore && !timedOut };
-          if (v.valid) sfCache.set(key, v);
-          resolve(v);
-        };
+        const finish = () => { if (done) return; done = true; clearTimeout(t); sf.removeEventListener('message', onMsg); const chosen = parseLegalUci(fen, best) ? best.trim().toLowerCase() : ''; const v = { score, best: chosen, valid: Boolean(chosen) && gotScore && !timedOut }; if (v.valid) sfCache.set(key, v); resolve(v); };
         const t = setTimeout(() => { timedOut = true; try { sf.postMessage('stop'); } catch (_) {} finish(); }, movetime + 2400);
         const onMsg = e => {
-          if (req !== evalSeq || done) return;
-          const s = String(e.data || '').trim();
+          if (req !== evalSeq || done) return; const s = String(e.data || '').trim();
           if (s.includes('score cp ')) { const v = parseInt(s.split('score cp ')[1], 10); if (!Number.isNaN(v)) { score = v; gotScore = true; } }
           if (s.includes('score mate ')) { const m = parseInt(s.split('score mate ')[1], 10); if (!Number.isNaN(m)) { score = m > 0 ? 9000 : -9000; gotScore = true; } }
           if (s.startsWith('bestmove')) { best = (s.split(/\s+/)[1] || '').trim(); finish(); }
         };
-        sf.addEventListener('message', onMsg);
-        sf.postMessage('stop'); applySfOptions(sf);
-        sf.postMessage('position fen ' + fen);
-        sf.postMessage('go depth ' + depth + ' movetime ' + movetime);
+        sf.addEventListener('message', onMsg); sf.postMessage('stop'); applySfOptions(sf); sf.postMessage('position fen ' + fen); sf.postMessage('go depth ' + depth + ' movetime ' + movetime);
       });
     }
-
     async function refreshMaiaSuggestion() {
       if (liveGame.game_over()) { currentMaiaUci = ''; currentMaiaSan = '-'; renderLiveLog(); renderArrows(); return; }
       const fen = liveGame.fen();
-      try {
-        if (window.CoachBridge && typeof window.CoachBridge.evalMaia3Local === 'function') {
-          const uci = String(window.CoachBridge.evalMaia3Local(fen, cfg.elo, cfg.maiaMode, cfg.temp / 10) || '').trim();
-          const p = parseLegalUci(fen, uci);
-          if (p) { currentMaiaUci = uci; currentMaiaSan = p.san; renderLiveLog(); renderArrows(); return; }
-        }
-      } catch (_) {}
-      if (cfg.maiaUrl) {
-        try {
-          const resp = await fetch(cfg.maiaUrl, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({fen, elo:cfg.elo, mode:cfg.maiaMode, temperature:cfg.temp/10}) });
-          if (resp.ok) { const data = await resp.json(); const uci = data.bestMove || data.uci || ''; const p = parseLegalUci(fen, uci); if (p) { currentMaiaUci = uci; currentMaiaSan = p.san; renderLiveLog(); renderArrows(); return; } }
-        } catch (_) {}
-      }
-      const legals = liveGame.moves({ verbose: true });
-      if (!legals.length) { currentMaiaUci = ''; currentMaiaSan = '-'; renderLiveLog(); renderArrows(); return; }
-      const pick = cfg.maiaMode === 'machine' && currentBestUci
-        ? (legals.find(m => m.from + m.to === currentBestUci.slice(0, 4)) || legals[0])
-        : legals[Math.min(legals.length - 1, Math.floor((cfg.temp / 10) * Math.min(legals.length, 4) * Math.random()))];
-      currentMaiaUci = `${pick.from}${pick.to}${pick.promotion || ''}`;
-      currentMaiaSan = pick.san;
-      renderLiveLog(); renderArrows();
+      try { if (window.CoachBridge && typeof window.CoachBridge.evalMaia3Local === 'function') { const uci = String(window.CoachBridge.evalMaia3Local(fen, cfg.elo, cfg.maiaMode, cfg.temp / 10) || '').trim(); const p = parseLegalUci(fen, uci); if (p) { currentMaiaUci = uci; currentMaiaSan = p.san; renderLiveLog(); renderArrows(); return; } } } catch (_) {}
+      if (cfg.maiaUrl) { try { const resp = await fetch(cfg.maiaUrl, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({fen, elo:cfg.elo, mode:cfg.maiaMode, temperature:cfg.temp/10}) }); if (resp.ok) { const data = await resp.json(); const uci = data.bestMove || data.uci || ''; const p = parseLegalUci(fen, uci); if (p) { currentMaiaUci = uci; currentMaiaSan = p.san; renderLiveLog(); renderArrows(); return; } } } catch (_) {} }
+      const legals = liveGame.moves({ verbose: true }); if (!legals.length) { currentMaiaUci = ''; currentMaiaSan = '-'; renderLiveLog(); renderArrows(); return; }
+      const pick = cfg.maiaMode === 'machine' && currentBestUci ? (legals.find(m => m.from + m.to === currentBestUci.slice(0, 4)) || legals[0]) : legals[Math.min(legals.length - 1, Math.floor((cfg.temp / 10) * Math.min(legals.length, 4) * Math.random()))];
+      currentMaiaUci = `${pick.from}${pick.to}${pick.promotion || ''}`; currentMaiaSan = pick.san; renderLiveLog(); renderArrows();
     }
-
     async function refreshLiveEval() {
       if (!hasAnyLocalEngine()) { liveEstado.textContent = 'Descarga una variante de Stockfish 19 para analizar.'; await refreshMaiaSuggestion(); return; }
       if (liveGame.game_over()) { currentBestUci = ''; currentBestSan = '-'; renderArrows(); syncEndOverlay(); return; }
       const fen = liveGame.fen();
       try {
-        const sf = await getLocalStockfish19();
-        const res = await evalStockfish19(sf, fen, cfg.depth || 8);
-        if (liveGame.fen() !== fen) return;
-        if (res.valid) {
-          prevWhiteScore = whitePerspectiveCp(fen, res.score);
-          currentBestUci = res.best;
-          currentBestSan = parseLegalUci(fen, res.best)?.san || '-';
-          evalBar.style.width = (50 + Math.max(-600, Math.min(600, prevWhiteScore)) / 600 * 45).toFixed(1) + '%';
-          liveEstado.textContent = `SF19 (${cfg.sfFlavor}) d${cfg.depth} · ${(prevWhiteScore/100).toFixed(1)}`;
-        } else {
-          liveEstado.textContent = `SF19 (${cfg.sfFlavor}) sin lectura válida.`;
-        }
+        const sf = await getLocalStockfish19(), res = await evalStockfish19(sf, fen, cfg.depth || 8); if (liveGame.fen() !== fen) return;
+        if (res.valid) { prevWhiteScore = whitePerspectiveCp(fen, res.score); currentBestUci = res.best; currentBestSan = parseLegalUci(fen, res.best)?.san || '-'; evalBar.style.width = (50 + Math.max(-600, Math.min(600, prevWhiteScore)) / 600 * 45).toFixed(1) + '%'; liveEstado.textContent = `SF19 (${cfg.sfFlavor}) d${cfg.depth} · ${(prevWhiteScore/100).toFixed(1)}`; }
+        else liveEstado.textContent = `SF19 (${cfg.sfFlavor}) sin lectura válida.`;
         await refreshMaiaSuggestion();
-      } catch (err) {
-        liveEstado.textContent = err.message || `Error cargando ${cfg.sfFlavor}.`;
-        await refreshMaiaSuggestion();
-      }
+      } catch (err) { liveEstado.textContent = err.message || `Error cargando ${cfg.sfFlavor}.`; await refreshMaiaSuggestion(); }
     }
-
     async function afterLiveMove(move) {
-      const moveNumber = Math.floor(liveHistory.length / 2) + 1;
-      const pgnNotation = move.color === 'w' ? `${moveNumber}. ${move.san}` : `${moveNumber}... ${move.san}`;
+      const moveNumber = Math.floor(liveHistory.length / 2) + 1, pgnNotation = move.color === 'w' ? `${moveNumber}. ${move.san}` : `${moveNumber}... ${move.san}`;
       const prevBestUci = currentBestUci, prevBestSan = currentBestSan;
-      const fenBefore = (() => {
-        const tmp = new Chess();
-        const hist = liveGame.history({ verbose: true });
-        for (const h of hist.slice(0, -1)) tmp.move(h);
-        return tmp.fen();
-      })();
+      const fenBefore = (() => { const tmp = new Chess(); for (const h of liveGame.history({ verbose: true }).slice(0, -1)) tmp.move(h); return tmp.fen(); })();
       const fenAfter = liveGame.fen();
-      lastMove = { from: move.from, to: move.to };
-      lastBadge = { sq: move.to, sym: '…', cls: 'sym-ok' };
-      renderBoard();
-
-      if (liveGame.game_over()) {
-        const out = getGameOutcome(liveGame);
-        liveHistory.push({ color:move.color, kind:'pro', whiteScoreAfter:move.color==='w'?9000:-9000, html:`<span class="sym sym-be">★</span>${pgnNotation} · ${out.termination}` });
-        renderBoard(); renderLiveLog(); syncEndOverlay(); return;
-      }
-
+      lastMove = { from: move.from, to: move.to }; lastBadge = { sq: move.to, sym: '…', cls: 'sym-ok' }; renderBoard();
+      if (liveGame.game_over()) { const out = getGameOutcome(liveGame); liveHistory.push({ color:move.color, kind:'pro', whiteScoreAfter:move.color==='w'?9000:-9000, html:`<span class="sym sym-be">★</span>${pgnNotation} · ${out.termination}` }); renderBoard(); renderLiveLog(); syncEndOverlay(); return; }
       liveEstado.textContent = `${pgnNotation} · SF19 (${cfg.sfFlavor})...`;
-      let sf = null;
-      try { sf = await getLocalStockfish19(); } catch (err) {
-        lastBadge = { sq: move.to, sym: '!', cls: 'sym-in' };
-        liveEstado.textContent = err.message || 'Sin motor local.';
-        renderBoard(); return;
-      }
-
-      let beforeWhite = prevWhiteScore;
-      if (liveHistory.length === 0 || Math.abs(prevWhiteScore) === 0) {
-        const be = await evalStockfish19(sf, fenBefore, cfg.depth || 8);
-        if (be.valid) beforeWhite = whitePerspectiveCp(fenBefore, be.score);
-      }
-
-      const curr = await evalStockfish19(sf, fenAfter, cfg.depth || 8);
-      if (liveGame.fen() !== fenAfter) return;
-      if (!curr.valid) {
-        lastBadge = { sq: move.to, sym: '!', cls: 'sym-in' };
-        liveEstado.textContent = `${pgnNotation} · timeout/sin lectura de SF19`;
-        renderBoard(); return;
-      }
-
-      const afterWhite = whitePerspectiveCp(fenAfter, curr.score);
-      const diff = moveDeltaFromWhiteCp(beforeWhite, afterWhite, move.color);
-      const moverPrevScore = move.color === 'w' ? beforeWhite : -beforeWhite;
+      let sf = null; try { sf = await getLocalStockfish19(); } catch (err) { lastBadge = { sq: move.to, sym: '!', cls: 'sym-in' }; liveEstado.textContent = err.message || 'Sin motor local.'; renderBoard(); return; }
+      let beforeWhite = prevWhiteScore; if (liveHistory.length === 0 || Math.abs(prevWhiteScore) === 0) { const be = await evalStockfish19(sf, fenBefore, cfg.depth || 8); if (be.valid) beforeWhite = whitePerspectiveCp(fenBefore, be.score); }
+      const curr = await evalStockfish19(sf, fenAfter, cfg.depth || 8); if (liveGame.fen() !== fenAfter) return;
+      if (!curr.valid) { lastBadge = { sq: move.to, sym: '!', cls: 'sym-in' }; liveEstado.textContent = `${pgnNotation} · timeout/sin lectura de SF19`; renderBoard(); return; }
+      const afterWhite = whitePerspectiveCp(fenAfter, curr.score), diff = moveDeltaFromWhiteCp(beforeWhite, afterWhite, move.color), moverPrevScore = move.color === 'w' ? beforeWhite : -beforeWhite;
       const isBest = prevBestUci && prevBestUci.slice(0, 4) === (move.from + move.to);
       const badge = classifyMove(diff, isBest, Boolean(move.captured), move.san.includes('+'), liveHistory.length + 1, moverPrevScore, afterWhite);
       lastBadge = { sq: move.to, sym: badge.sym, cls: badge.cls };
-      const sign = diff >= 0 ? '+' : '';
-      const extra = badge.kind === 'contra' && prevBestSan !== '-' ? ` · SF19: ${prevBestSan}` : '';
+      const sign = diff >= 0 ? '+' : '', extra = badge.kind === 'contra' && prevBestSan !== '-' ? ` · SF19: ${prevBestSan}` : '';
       liveHistory.push({ color:move.color, kind:badge.kind, whiteScoreAfter:afterWhite, html:`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnNotation} (${sign}${(diff/100).toFixed(1)})${extra}` });
-
-      prevWhiteScore = afterWhite;
-      currentBestUci = curr.best;
-      currentBestSan = parseLegalUci(fenAfter, curr.best)?.san || '-';
+      prevWhiteScore = afterWhite; currentBestUci = curr.best; currentBestSan = parseLegalUci(fenAfter, curr.best)?.san || '-';
       evalBar.style.width = (50 + Math.max(-600, Math.min(600, prevWhiteScore)) / 600 * 45).toFixed(1) + '%';
       liveEstado.textContent = `${pgnNotation} ${badge.sym} · SF19 (${cfg.sfFlavor}) d${cfg.depth} · ${(prevWhiteScore/100).toFixed(1)}`;
-      renderBoard();
-      await refreshMaiaSuggestion();
-      syncEndOverlay();
+      renderBoard(); await refreshMaiaSuggestion(); syncEndOverlay();
     }
-
     function renderBoard() {
-      syncBoardAspect();
-      const el = board; el.innerHTML = '';
-      const ranks = flipped ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
-      const files = flipped ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
+      syncBoardAspect(); const el = board; el.innerHTML = '';
+      const ranks = flipped ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0], files = flipped ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
       for (const r of ranks) for (const f of files) {
-        const sq = FILES[f] + (r + 1), piece = liveGame.get(sq), d = document.createElement('div');
-        const isLight = (r + f) % 2 === 1;
-        d.className = 'sq ' + (isLight ? 'light' : 'dark');
-        d.style.backgroundColor = isLight ? cfg.sqLight : cfg.sqDark;
-        if (selectedSq === sq) d.classList.add('sel');
-        if (legalTargets.has(sq)) d.classList.add('target');
-        if (lastMove && (lastMove.from === sq || lastMove.to === sq)) d.classList.add('last');
+        const sq = FILES[f] + (r + 1), piece = liveGame.get(sq), d = document.createElement('div'), isLight = (r + f) % 2 === 1;
+        d.className = 'sq ' + (isLight ? 'light' : 'dark'); d.style.backgroundColor = isLight ? cfg.sqLight : cfg.sqDark;
+        if (selectedSq === sq) d.classList.add('sel'); if (legalTargets.has(sq)) d.classList.add('target'); if (lastMove && (lastMove.from === sq || lastMove.to === sq)) d.classList.add('last');
         if (piece) d.textContent = GLYPHS[piece.color + piece.type] || '';
         if (lastBadge && lastBadge.sq === sq) { const b=document.createElement('span'); b.className=`sq-badge ${lastBadge.cls}`; b.textContent=lastBadge.sym; d.appendChild(b); }
-        d.onclick = () => onSquareClick(sq);
-        el.appendChild(d);
+        d.onclick = () => onSquareClick(sq); el.appendChild(d);
       }
       renderArrows(); syncEndOverlay();
     }
-
     function renderLiveLog() {
-      const f = liveHistory.filter(h => cfg.side === 'both' || h.color === cfg.side);
-      const pros = f.filter(h => h.kind === 'pro').slice(-6).reverse(), contras = f.filter(h => h.kind === 'contra').slice(-6).reverse();
-      const turnNum = Math.floor(liveGame.history().length / 2) + 1;
-      const pref = liveGame.turn() === 'w' ? `${turnNum}.` : `${turnNum}...`;
+      const f = liveHistory.filter(h => cfg.side === 'both' || h.color === cfg.side), pros = f.filter(h => h.kind === 'pro').slice(-6).reverse(), contras = f.filter(h => h.kind === 'contra').slice(-6).reverse();
+      const turnNum = Math.floor(liveGame.history().length / 2) + 1, pref = liveGame.turn() === 'w' ? `${turnNum}.` : `${turnNum}...`;
       liveSugerida.innerHTML = `<b>Maia 3 (${cfg.maiaMode}·${cfg.elo}):</b> ${currentMaiaSan!=='-'?`${pref} ${currentMaiaSan}`:'-'} · <b>SF19:</b> ${currentBestSan!=='-'?`${pref} ${currentBestSan}`:'-'}`;
       livePros.innerHTML = `<b>Buenas / Pros (${pros.length})</b><ul>${pros.map(x=>`<li>${x.html}</li>`).join('')||'<li>-</li>'}</ul>`;
       liveContras.innerHTML = `<b>Errores / Contras (${contras.length})</b><ul>${contras.map(x=>`<li>${x.html}</li>`).join('')||'<li>-</li>'}</ul>`;
     }
-
     async function playSan(){ if(liveGame.game_over()){syncEndOverlay();return;} const raw=sanInput.value.trim(); if(!raw)return; const mv=normalizeMoveToken(liveGame,raw); if(!mv){liveEstado.textContent='Inválida: '+raw;return;} selectedSq=null; legalTargets.clear(); sanInput.value=''; await afterLiveMove(mv); }
     function undoLive(){ if(!liveGame.undo())return; liveHistory.pop(); prevWhiteScore=liveHistory.length?(liveHistory[liveHistory.length-1].whiteScoreAfter??0):0; evalBar.style.width=(50+Math.max(-600,Math.min(600,prevWhiteScore))/600*45).toFixed(1)+'%'; lastMove=null; lastBadge=null; selectedSq=null; legalTargets.clear(); currentBestUci=''; currentBestSan='-'; currentMaiaUci=''; currentMaiaSan='-'; renderBoard(); renderLiveLog(); refreshLiveEval(); }
     function flipBoard(){ flipped=!flipped; renderBoard(); }
@@ -779,43 +747,28 @@
     async function pastePgn(){ try{const t=await navigator.clipboard.readText();if(t)pgn.value=t;}catch(_){} }
     function clearPgn(){ pgn.value=''; out.innerHTML=''; lastFormattedPgn=''; estado.textContent='Limpio.'; }
     function copyFormattedPgn(){ if(!lastFormattedPgn){const p=parsePgnFlexible(pgn.value.trim());if(!p.ok)return;lastFormattedPgn=formatPgn(p.headers,p.moves.map(m=>m.san),p.headers.Result);} navigator.clipboard?.writeText?.(lastFormattedPgn).catch(()=>{}); estado.textContent='PGN anotado copiado.'; }
-
     async function runPgn(){
-      const raw=pgn.value.trim(), depth=cfg.depth||8; out.innerHTML='';
-      const parsed=parsePgnFlexible(raw); if(!parsed.ok){estado.textContent=parsed.error;return;}
-      const {headers,moves}=parsed; lastFormattedPgn=formatPgn(headers,moves.map(m=>m.san),headers.Result);
-      go.disabled=true; estado.textContent='Cargando SF19 local...';
+      const raw=pgn.value.trim(), depth=cfg.depth||8; out.innerHTML=''; const parsed=parsePgnFlexible(raw); if(!parsed.ok){estado.textContent=parsed.error;return;}
+      const {headers,moves}=parsed; lastFormattedPgn=formatPgn(headers,moves.map(m=>m.san),headers.Result); go.disabled=true; estado.textContent='Cargando SF19 local...';
       let sf; try{sf=await getLocalStockfish19();}catch(err){estado.textContent=err.message;go.disabled=false;return;}
       const b=new Chess(), pros=[], contras=[]; let prev=await evalStockfish19(sf,b.fen(),depth);
       for(let i=0;i<moves.length;i++){
         const m=moves[i], fenBefore=b.fen(); b.move(m); estado.textContent=`${i+1}/${moves.length} (SF19 d${depth})`;
         const inc=cfg.side==='both'||m.color===cfg.side, n=Math.floor(i/2)+1, pgnMove=m.color==='w'?`${n}. ${m.san}`:`${n}... ${m.san}`;
         if(b.in_checkmate()){if(inc)pros.push(`<span class="sym sym-br">!!</span>${pgnMove} (Mate)`);prev={score:m.color==='w'?9000:-9000,best:'',valid:true};continue;}
-        const curr=await evalStockfish19(sf,b.fen(),depth);
-        if(!curr.valid){if(inc)contras.push(`<span class="sym sym-in">!</span>${pgnMove} (sin lectura SF19)`);prev=curr;continue;}
-        const bw=whitePerspectiveCp(fenBefore,prev.score), aw=whitePerspectiveCp(b.fen(),curr.score);
-        const diff=moveDeltaFromWhiteCp(bw,aw,m.color), moverPrev=m.color==='w'?bw:-bw;
+        const curr=await evalStockfish19(sf,b.fen(),depth); if(!curr.valid){if(inc)contras.push(`<span class="sym sym-in">!</span>${pgnMove} (sin lectura SF19)`);prev=curr;continue;}
+        const bw=whitePerspectiveCp(fenBefore,prev.score), aw=whitePerspectiveCp(b.fen(),curr.score), diff=moveDeltaFromWhiteCp(bw,aw,m.color), moverPrev=m.color==='w'?bw:-bw;
         const badge=classifyMove(diff,prev.best&&prev.best.slice(0,4)===(m.from+m.to),Boolean(m.captured),m.san.includes('+'),i+1,moverPrev,aw);
         const bestSan=parseLegalUci(fenBefore,prev.best)?.san||'-';
-        if(inc){
-          const s=diff>=0?'+':'';
-          if(badge.kind==='contra') contras.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${s}${(diff/100).toFixed(1)}) · SF19: ${bestSan}`);
-          else pros.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${s}${(diff/100).toFixed(1)})`);
-        }
+        if(inc){ const s=diff>=0?'+':''; if(badge.kind==='contra') contras.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${s}${(diff/100).toFixed(1)}) · SF19: ${bestSan}`); else pros.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${s}${(diff/100).toFixed(1)})`); }
         prev=curr;
       }
       go.disabled=false; estado.textContent='Listo.';
-      out.innerHTML=`<div class="box pgn-meta">${headers.Date} · ${headers.Result}</div>`+
-        `<div class="box pro"><b>Buenas / Pros (${pros.length})</b><ul>${pros.map(x=>`<li>${x}</li>`).join('')||'<li>-</li>'}</ul></div>`+
-        `<div class="box contra"><b>Errores / Contras (${contras.length})</b><ul>${contras.map(x=>`<li>${x}</li>`).join('')||'<li>-</li>'}</ul></div>`;
+      out.innerHTML=`<div class="box pgn-meta">${headers.Date} · ${headers.Result}</div>`+`<div class="box pro"><b>Buenas / Pros (${pros.length})</b><ul>${pros.map(x=>`<li>${x}</li>`).join('')||'<li>-</li>'}</ul></div>`+`<div class="box contra"><b>Errores / Contras (${contras.length})</b><ul>${contras.map(x=>`<li>${x}</li>`).join('')||'<li>-</li>'}</ul></div>`;
     }
 
     window.addEventListener('resize', () => { syncBoardAspect(); renderArrows(); });
-    loadConfig();
-    renderBoard();
-    renderLiveLog();
-    checkFirstRunEnginePrompt();
-    refreshLiveEval();
+    loadConfig(); renderBoard(); renderLiveLog(); checkFirstRunEnginePrompt(); refreshLiveEval();
   </script>
 </body>
 </html>

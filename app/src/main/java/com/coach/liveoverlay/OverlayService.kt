@@ -8,7 +8,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -16,6 +18,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -40,7 +43,7 @@ class OverlayService : Service() {
         private const val CHANNEL_ID = "coach_live_overlay_channel"
         private const val NOTIFICATION_ID = 1001
         const val ACTION_TOGGLE_MINIMIZE = "com.coach.liveoverlay.ACTION_TOGGLE_MINIMIZE"
-        const val ACTION_STOP = "com.coach.liveoverlay.ACTION_STOP"
+        const val ACTION_CLOSE = "com.coach.liveoverlay.ACTION_CLOSE"
     }
 
     override fun onCreate() {
@@ -53,7 +56,7 @@ class OverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_TOGGLE_MINIMIZE -> setMinimizedState(!minimized)
-            ACTION_STOP -> {
+            ACTION_CLOSE -> {
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -69,7 +72,7 @@ class OverlayService : Service() {
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            dpToPx(560),
+            dpToPx(650),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -81,12 +84,21 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dpToPx(48)
+            y = dpToPx(36)
         }
 
         val webView = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            clipToOutline = true
+            background = createNeonContainerDrawable(dpToPx(24))
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    val radius = if (minimized) view.width / 2f else dpToPx(24).toFloat()
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+                }
+            }
+
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
 
@@ -146,28 +158,47 @@ class OverlayService : Service() {
         windowManager.addView(webView, params)
     }
 
+    private fun createNeonContainerDrawable(radiusPx: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx.toFloat()
+            setColor(Color.parseColor("#0B1020"))
+            setStroke(dpToPx(2), Color.parseColor("#00F5D4"))
+        }
+    }
+
     fun setMinimizedState(value: Boolean) {
         minimized = value
         mainHandler.post {
             val params = layoutParams ?: return@post
+            val view = overlayView ?: return@post
             if (minimized) {
                 val bubbleSize = dpToPx(68)
                 params.width = bubbleSize
                 params.height = bubbleSize
-                params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                view.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#091326"))
+                    setStroke(dpToPx(2), Color.parseColor("#00F5D4"))
+                }
             } else {
                 params.width = WindowManager.LayoutParams.MATCH_PARENT
-                params.height = dpToPx(560)
-                params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                params.height = dpToPx(650)
+                view.background = createNeonContainerDrawable(dpToPx(24))
             }
+            view.invalidateOutline()
             safeUpdateLayout(params)
             val jsFlag = if (minimized) "true" else "false"
-            overlayView?.evaluateJavascript(
-                "document.getElementById('overlayRoot')?.classList.toggle('minimized', $jsFlag);",
+            view.evaluateJavascript(
+                "window.setOverlayMinimized?.($jsFlag);",
                 null
             )
+        }
+    }
+
+    fun closeOverlay() {
+        mainHandler.post {
+            stopSelf()
         }
     }
 
@@ -223,6 +254,11 @@ class OverlayService : Service() {
         @JavascriptInterface
         fun setMinimized(value: Boolean) {
             setMinimizedState(value)
+        }
+
+        @JavascriptInterface
+        fun closeOverlay() {
+            this@OverlayService.closeOverlay()
         }
 
         @JavascriptInterface

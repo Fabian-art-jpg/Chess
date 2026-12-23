@@ -107,7 +107,7 @@ class EngineDownloadManager(private val context: Context) {
             val tempJs = File(engineDir, "${spec.jsName}.part")
             val finalJs = File(engineDir, spec.jsName)
             downloadFromMirrors(spec.jsUrls, tempJs) { pct ->
-                onProgress((pct * 0.15).toInt().coerceIn(0, 15), "JS ${spec.id}: $pct%")
+                onProgress((pct * 0.15).toInt().coerceIn(0, 15), "JS ${spec.id}:$pct%")
             }
             if (finalJs.exists()) finalJs.delete()
             if (!tempJs.renameTo(finalJs)) {
@@ -119,7 +119,7 @@ class EngineDownloadManager(private val context: Context) {
             val tempWasm = File(engineDir, "${spec.wasmName}.part")
             onProgress(15, "Descargando ${spec.wasmName}...")
             downloadFromMirrors(spec.wasmUrls, tempWasm) { pct ->
-                onProgress(15 + (pct * 0.80).toInt(), "WASM ${spec.id}: $pct%")
+                onProgress(15 + (pct * 0.80).toInt(), "WASM ${spec.id}:$pct%")
             }
 
             spec.expectedWasmSha256?.let { expected ->
@@ -168,7 +168,7 @@ class EngineDownloadManager(private val context: Context) {
         }
         try {
             if (conn.responseCode !in 200..299) {
-                throw IllegalStateException("HTTP ${conn.responseCode} en $urlStr")
+                throw IllegalStateException("HTTP ${conn.responseCode} en$urlStr")
             }
             val total = conn.contentLengthLong.takeIf { it > 0L } ?: -1L
             var readTotal = 0L

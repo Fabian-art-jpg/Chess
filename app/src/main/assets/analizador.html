@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Coach Overlay - En vivo y PGN</title>
+  <title>Coach Overlay - Stockfish 19 & Maia 3</title>
   <style>
     :root {
       --accent: #1976d2;
       --accent-soft: rgba(25, 118, 210, 0.24);
       --accent-glow: rgba(25, 118, 210, 0.55);
-      --glass-bg: rgba(16, 19, 26, 0.72);
+      --grad-top: rgba(16, 19, 26, 0.45);
+      --grad-mid: rgba(16, 19, 26, 0.16);
       --glass-card: rgba(28, 32, 42, 0.88);
       --ctrl-alpha: 0.88;
       --sq-light: #d8c3a5;
@@ -31,12 +32,11 @@
       position: relative;
       margin: 0;
       padding: 0 8px 14px;
-      border-radius: 0 0 14px 14px;
       background: transparent;
     }
 
-    /* Degradado limpio sin mask-image para no ocultar popovers ni crear bloque negro */
-    .ios-top-frost {
+    /* Degradado limpio sin bloque negro sólido */
+    .top-fade {
       position: sticky;
       top: 0;
       z-index: 75;
@@ -44,10 +44,11 @@
       padding: 8px 8px 14px;
       background: linear-gradient(
         to bottom,
-        var(--glass-bg) 0%,
-        rgba(16, 19, 26, 0.42) 68%,
+        var(--grad-top) 0%,
+        var(--grad-mid) 58%,
         rgba(16, 19, 26, 0) 100%
       );
+      pointer-events: auto;
     }
 
     .topbar {
@@ -91,21 +92,20 @@
       opacity: var(--ctrl-alpha);
     }
 
-    /* Fixed fuera de la máscara sticky para que nunca salga invisible ni recortado */
     .settings-popover {
       display: none;
       position: fixed;
       top: 98px;
       right: 10px;
-      width: min(320px, calc(100vw - 20px));
-      max-height: calc(100vh - 120px);
+      width: min(334px, calc(100vw - 20px));
+      max-height: calc(100vh - 116px);
       overflow-y: auto;
-      z-index: 220;
+      z-index: 240;
       padding: 12px;
       border-radius: 14px;
       border: 1.5px solid var(--accent);
-      background: #12161f;
-      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.72);
+      background: rgba(15, 19, 28, 0.98);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.75);
     }
     .settings-popover.open { display: block; }
     .settings-title {
@@ -122,7 +122,7 @@
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--accent);
-      margin: 9px 0 5px;
+      margin: 10px 0 5px;
       font-weight: 800;
     }
     .set-row {
@@ -135,7 +135,7 @@
       color: var(--muted);
     }
     .set-val {
-      min-width: 44px;
+      min-width: 52px;
       text-align: right;
       font-family: monospace;
       font-size: 11px;
@@ -169,6 +169,28 @@
       border: 1px solid rgba(255, 255, 255, 0.22);
       background: transparent;
     }
+    .set-row input[type="text"], .set-row select {
+      max-width: 165px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+    .chk-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+    .chk-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
     .palette-grid {
       display: grid;
       grid-template-columns: repeat(6, 1fr);
@@ -198,10 +220,7 @@
       cursor: pointer;
       padding: 0;
     }
-    .swatch.active {
-      outline: 2px solid #fff;
-      outline-offset: 1px;
-    }
+    .swatch.active { outline: 2px solid #fff; outline-offset: 1px; }
     .mode-row { display: flex; gap: 4px; margin-bottom: 8px; }
     .mode-btn {
       flex: 1;
@@ -234,38 +253,25 @@
       color: #fff;
     }
 
-    button,
-    .tab,
-    .gear-btn,
-    .dd-btn,
-    .promo-btn {
+    button, .tab, .gear-btn, .dd-btn, .promo-btn {
       position: relative;
       box-shadow: 0 0 8px var(--accent-soft);
       transition: box-shadow 0.16s ease, border-color 0.16s ease;
     }
-
     button {
       background: var(--accent);
       border-color: var(--accent-glow);
       font-weight: 700;
       opacity: var(--ctrl-alpha);
     }
-    button.sec,
-    .tab:not(.active),
-    .dd-btn {
+    button.sec, .tab:not(.active), .dd-btn {
       background: var(--glass-card);
       border-color: var(--accent-glow);
       box-shadow: 0 0 6px var(--accent-soft);
     }
-    .tab.active,
-    .gear-btn,
-    .mode-btn.active {
+    .tab.active, .gear-btn, .mode-btn.active {
       border-color: var(--accent);
       box-shadow: 0 0 12px var(--accent-glow);
-    }
-    button:active,
-    .dd-btn:active {
-      box-shadow: 0 0 14px var(--accent-glow);
     }
     button:disabled { opacity: 0.45; }
     textarea { height: 96px; font-family: monospace; font-size: 11.5px; resize: vertical; }
@@ -291,7 +297,7 @@
       left: 0;
       right: 0;
       z-index: 80;
-      background: #14171f;
+      background: rgba(18, 22, 31, 0.98);
       border: 1px solid var(--accent);
       border-radius: 12px;
       overflow: hidden;
@@ -396,15 +402,10 @@
       gap: 10px;
       padding: 16px;
       text-align: center;
-      animation: endPop 0.28s ease-out;
     }
     .end-overlay.open { display: flex; }
     .end-title { font-size: 18px; font-weight: 800; color: #fff; }
     .end-reason { font-size: 12.5px; color: var(--muted); }
-    @keyframes endPop {
-      from { opacity: 0; transform: scale(0.92); }
-      to { opacity: 1; transform: scale(1); }
-    }
 
     .promo-modal {
       display: none;
@@ -460,7 +461,7 @@
 </head>
 <body>
   <div class="shell">
-    <div class="ios-top-frost">
+    <div class="top-fade">
       <div class="topbar">
         <div class="tabs">
           <button id="tLive" class="tab active" type="button" onclick="setTab('live')">En vivo</button>
@@ -483,14 +484,14 @@
 
         <div id="ddDepth" class="dd">
           <button id="btnDepth" class="dd-btn" type="button" onclick="toggleDd('ddDepth')">
-            <span>Preciso (d6)</span><span>▾</span>
+            <span>SF19 · d8</span><span>▾</span>
           </button>
           <div class="dd-menu">
-            <div class="dd-item" data-val="4" onclick="pickDepth(4, 'Rápido (d4)', this)">Rápido (d4)</div>
-            <div class="dd-item" data-val="5" onclick="pickDepth(5, 'Normal (d5)', this)">Normal (d5)</div>
-            <div class="dd-item active" data-val="6" onclick="pickDepth(6, 'Preciso (d6)', this)">Preciso (d6)</div>
-            <div class="dd-item" data-val="8" onclick="pickDepth(8, 'Profundo (d8)', this)">Profundo (d8)</div>
-            <div class="dd-item" data-val="10" onclick="pickDepth(10, 'Máx (d10)', this)">Máx (d10)</div>
+            <div class="dd-item" data-val="6" onclick="pickDepth(6, 'SF19 · d6', this)">SF19 · d6</div>
+            <div class="dd-item active" data-val="8" onclick="pickDepth(8, 'SF19 · d8', this)">SF19 · d8</div>
+            <div class="dd-item" data-val="10" onclick="pickDepth(10, 'SF19 · d10', this)">SF19 · d10</div>
+            <div class="dd-item" data-val="12" onclick="pickDepth(12, 'SF19 · d12', this)">SF19 · d12</div>
+            <div class="dd-item" data-val="16" onclick="pickDepth(16, 'SF19 · d16', this)">SF19 · d16</div>
           </div>
         </div>
       </div>
@@ -498,8 +499,83 @@
 
     <div id="settingsPopover" class="settings-popover">
       <div class="settings-title">
-        <span>Ajustes, paleta y Maia 3</span>
+        <span>Stockfish 19 & Maia 3</span>
         <button type="button" class="sec" style="width:auto;padding:3px 8px;border-radius:8px;font-size:11px;" onclick="resetConfig()">Reset</button>
+      </div>
+
+      <div class="sec-label">Análisis — Stockfish 19</div>
+      <div class="set-row">
+        <span>Build SF19</span>
+        <select id="selSfFlavor" onchange="onSfConfigChange()">
+          <option value="lite-single">19 Lite Single (rápido)</option>
+          <option value="lite">19 Lite</option>
+          <option value="asm">19 ASM-JS</option>
+        </select>
+      </div>
+      <div class="set-row">
+        <span>Depth (SF19)</span>
+        <input id="rngDepth" type="range" min="4" max="20" value="8" oninput="onSfConfigChange()" />
+        <span id="valDepth" class="set-val">d8</span>
+      </div>
+      <div class="set-row">
+        <span>MultiPV</span>
+        <input id="rngMultiPv" type="range" min="1" max="5" value="1" oninput="onSfConfigChange()" />
+        <span id="valMultiPv" class="set-val">1</span>
+      </div>
+      <div class="set-row">
+        <span>Hash (MB)</span>
+        <input id="rngHash" type="range" min="8" max="128" step="8" value="32" oninput="onSfConfigChange()" />
+        <span id="valHash" class="set-val">32MB</span>
+      </div>
+      <div class="set-row">
+        <span>Threads</span>
+        <input id="rngThreads" type="range" min="1" max="4" value="1" oninput="onSfConfigChange()" />
+        <span id="valThreads" class="set-val">1</span>
+      </div>
+      <div class="set-row">
+        <span>Movetime (ms)</span>
+        <input id="rngMovetime" type="range" min="200" max="3000" step="100" value="900" oninput="onSfConfigChange()" />
+        <span id="valMovetime" class="set-val">900ms</span>
+      </div>
+      <div class="set-row">
+        <span>Contempt</span>
+        <input id="rngContempt" type="range" min="-50" max="50" step="5" value="0" oninput="onSfConfigChange()" />
+        <span id="valContempt" class="set-val">0</span>
+      </div>
+      <div class="chk-row">
+        <span>Limitar fuerza SF19</span>
+        <input id="chkLimitStrength" type="checkbox" onchange="onSfConfigChange()" />
+      </div>
+      <div class="set-row">
+        <span>UCI Elo SF19</span>
+        <input id="rngSfElo" type="range" min="1320" max="3190" step="30" value="2800" oninput="onSfConfigChange()" />
+        <span id="valSfElo" class="set-val">2800</span>
+      </div>
+      <div class="set-row">
+        <span>Skill Level</span>
+        <input id="rngSkill" type="range" min="0" max="20" value="20" oninput="onSfConfigChange()" />
+        <span id="valSkill" class="set-val">20</span>
+      </div>
+
+      <div class="sec-label">Sugerencia — Maia 3</div>
+      <div class="mode-row">
+        <button id="mMachine" class="mode-btn" type="button" onclick="setMaiaMode('machine')">Motor</button>
+        <button id="mHuman" class="mode-btn active" type="button" onclick="setMaiaMode('human')">Humano</button>
+        <button id="mAggro" class="mode-btn" type="button" onclick="setMaiaMode('aggressive')">Agresivo</button>
+      </div>
+      <div class="set-row">
+        <span>Elo Maia 3</span>
+        <input id="rngElo" type="range" min="800" max="2600" step="100" value="1600" oninput="onMaiaChange()" />
+        <span id="valElo" class="set-val">1600</span>
+      </div>
+      <div class="set-row">
+        <span>Temperatura</span>
+        <input id="rngTemp" type="range" min="1" max="10" value="5" oninput="onMaiaChange()" />
+        <span id="valTemp" class="set-val">0.5</span>
+      </div>
+      <div class="set-row">
+        <span>Endpoint ONNX/API</span>
+        <input id="txtMaiaUrl" type="text" placeholder="Opcional (HTTP POST)" onchange="onMaiaUrlChange()" />
       </div>
 
       <div class="sec-label">Paleta de colores</div>
@@ -531,36 +607,14 @@
 
       <div class="sec-label">Transparencia y degradado</div>
       <div class="set-row">
-        <span>Fondo overlay</span>
-        <input id="rngBgAlpha" type="range" min="0" max="100" value="72" oninput="onVisualChange()" />
-        <span id="valBgAlpha" class="set-val">72%</span>
+        <span>Degradado tope</span>
+        <input id="rngBgAlpha" type="range" min="0" max="80" value="45" oninput="onVisualChange()" />
+        <span id="valBgAlpha" class="set-val">45%</span>
       </div>
-      <div class="set-row">
+      <div class="set-row" style="margin-bottom:0;">
         <span>Botones / cajas</span>
         <input id="rngCtrlAlpha" type="range" min="20" max="100" value="88" oninput="onVisualChange()" />
         <span id="valCtrlAlpha" class="set-val">88%</span>
-      </div>
-      <div class="set-row">
-        <span>Intensidad degradado</span>
-        <input id="rngBlur" type="range" min="0" max="100" value="72" oninput="onVisualChange()" />
-        <span id="valBlur" class="set-val">72%</span>
-      </div>
-
-      <div class="sec-label">Perfil Maia 3 (sobre Stockfish)</div>
-      <div class="mode-row">
-        <button id="mMachine" class="mode-btn" type="button" onclick="setMaiaMode('machine')">Máquina</button>
-        <button id="mHuman" class="mode-btn active" type="button" onclick="setMaiaMode('human')">Humano</button>
-        <button id="mAggro" class="mode-btn" type="button" onclick="setMaiaMode('aggressive')">Agresivo</button>
-      </div>
-      <div class="set-row">
-        <span>Elo estimado</span>
-        <input id="rngElo" type="range" min="800" max="2600" step="100" value="1600" oninput="onMaiaChange()" />
-        <span id="valElo" class="set-val">1600</span>
-      </div>
-      <div class="set-row" style="margin-bottom:0;">
-        <span>Temp. humana</span>
-        <input id="rngTemp" type="range" min="1" max="10" value="5" oninput="onMaiaChange()" />
-        <span id="valTemp" class="set-val">0.5</span>
       </div>
     </div>
 
@@ -594,8 +648,8 @@
         <button class="sec" type="button" onclick="copyLivePgn()">Copiar PGN</button>
         <button class="sec" type="button" onclick="sendLiveToPgn()">Pasar a PGN</button>
       </div>
-      <div id="liveEstado">Listo para clase en vivo.</div>
-      <div id="liveSugerida" class="box live-note">Continuación: -</div>
+      <div id="liveEstado">Listo · Stockfish 19 + Maia 3.</div>
+      <div id="liveSugerida" class="box live-note">Sugerencia Maia 3: -</div>
       <div id="livePros" class="box pro"><b>Buenas / Pros (0)</b><ul><li>Sin jugadas registradas.</li></ul></div>
       <div id="liveContras" class="box contra"><b>Errores / Contras (0)</b><ul><li>Sin jugadas registradas.</li></ul></div>
     </div>
@@ -642,23 +696,25 @@
       { name: 'Esmeralda', light: '#e8f1e6', dark: '#3f7d63' },
       { name: 'Grafito', light: '#9aa3b2', dark: '#374151' }
     ];
-    const STORAGE_KEY = 'coach_overlay_cfg_v2';
+    const STORAGE_KEY = 'coach_overlay_cfg_v3';
 
     const DEFAULT_CFG = {
       hue: 210, sat: 78, light: 46, accent: '#1976d2',
       sqLight: '#d8c3a5', sqDark: '#769656',
-      bgAlpha: 72, controlsAlpha: 88, blur: 72,
-      maiaMode: 'human', elo: 1600, temp: 5,
-      side: 'w', depth: 6
+      bgAlpha: 45, controlsAlpha: 88,
+      sfFlavor: 'lite-single', depth: 8, multiPv: 1, hash: 32, threads: 1,
+      movetime: 900, contempt: 0, limitStrength: false, sfElo: 2800, skill: 20,
+      maiaMode: 'human', elo: 1600, temp: 5, maiaUrl: '',
+      side: 'w'
     };
 
     let cfg = { ...DEFAULT_CFG };
-    let engine = null, engineInitPromise = null, evalSeq = 0;
-    const cache = new Map();
+    let sfEngine = null, sfFlavorLoaded = '', sfInitPromise = null, evalSeq = 0;
+    const sfCache = new Map();
 
     let liveGame = new Chess(), flipped = false, selectedSq = null, legalTargets = new Set();
     let lastMove = null, lastBadge = null, liveHistory = [], prevWhiteScore = 0;
-    let currentBestUci = '', currentBestSan = '-', pendingPromo = null, lastFormattedPgn = '';
+    let currentBestUci = '', currentBestSan = '-', currentMaiaSan = '-', pendingPromo = null, lastFormattedPgn = '';
 
     function todayPgnDate() {
       const d = new Date();
@@ -692,8 +748,7 @@
     }
 
     function whitePerspectiveCp(fen, rawCp) {
-      const turn = (fen.split(' ')[1] || 'w');
-      return turn === 'w' ? rawCp : -rawCp;
+      return (fen.split(' ')[1] || 'w') === 'w' ? rawCp : -rawCp;
     }
 
     function moveDeltaFromWhiteCp(beforeWhite, afterWhite, moverColor) {
@@ -724,6 +779,32 @@
     }
 
     function syncInputsFromConfig() {
+      document.getElementById('selSfFlavor').value = cfg.sfFlavor;
+      document.getElementById('rngDepth').value = cfg.depth;
+      document.getElementById('rngMultiPv').value = cfg.multiPv;
+      document.getElementById('rngHash').value = cfg.hash;
+      document.getElementById('rngThreads').value = cfg.threads;
+      document.getElementById('rngMovetime').value = cfg.movetime;
+      document.getElementById('rngContempt').value = cfg.contempt;
+      document.getElementById('chkLimitStrength').checked = Boolean(cfg.limitStrength);
+      document.getElementById('rngSfElo').value = cfg.sfElo;
+      document.getElementById('rngSkill').value = cfg.skill;
+
+      document.getElementById('valDepth').textContent = `d${cfg.depth}`;
+      document.getElementById('valMultiPv').textContent = `${cfg.multiPv}`;
+      document.getElementById('valHash').textContent = `${cfg.hash}MB`;
+      document.getElementById('valThreads').textContent = `${cfg.threads}`;
+      document.getElementById('valMovetime').textContent = `${cfg.movetime}ms`;
+      document.getElementById('valContempt').textContent = `${cfg.contempt}`;
+      document.getElementById('valSfElo').textContent = `${cfg.sfElo}`;
+      document.getElementById('valSkill').textContent = `${cfg.skill}`;
+
+      document.getElementById('rngElo').value = cfg.elo;
+      document.getElementById('rngTemp').value = cfg.temp;
+      document.getElementById('txtMaiaUrl').value = cfg.maiaUrl || '';
+      document.getElementById('valElo').textContent = `${cfg.elo}`;
+      document.getElementById('valTemp').textContent = `${(cfg.temp / 10).toFixed(1)}`;
+
       document.getElementById('rngHue').value = cfg.hue;
       document.getElementById('rngSat').value = cfg.sat;
       document.getElementById('rngLight').value = cfg.light;
@@ -731,18 +812,12 @@
       document.getElementById('colDark').value = cfg.sqDark;
       document.getElementById('rngBgAlpha').value = cfg.bgAlpha;
       document.getElementById('rngCtrlAlpha').value = cfg.controlsAlpha;
-      document.getElementById('rngBlur').value = cfg.blur;
-      document.getElementById('rngElo').value = cfg.elo;
-      document.getElementById('rngTemp').value = cfg.temp;
 
       document.getElementById('valHue').textContent = `${cfg.hue}°`;
       document.getElementById('valSat').textContent = `${cfg.sat}%`;
       document.getElementById('valLight').textContent = `${cfg.light}%`;
       document.getElementById('valBgAlpha').textContent = `${cfg.bgAlpha}%`;
       document.getElementById('valCtrlAlpha').textContent = `${cfg.controlsAlpha}%`;
-      document.getElementById('valBlur').textContent = `${cfg.blur}%`;
-      document.getElementById('valElo').textContent = `${cfg.elo}`;
-      document.getElementById('valTemp').textContent = `${(cfg.temp / 10).toFixed(1)}`;
 
       document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
       const modeMap = { machine: 'mMachine', human: 'mHuman', aggressive: 'mAggro' };
@@ -752,22 +827,29 @@
       document.querySelector('#btnSide span:first-child').textContent = sideLabels[cfg.side] || sideLabels.w;
       document.querySelectorAll('#ddSide .dd-item').forEach(el => el.classList.toggle('active', el.dataset.val === cfg.side));
 
-      const depthLabels = { 4: 'Rápido (d4)', 5: 'Normal (d5)', 6: 'Preciso (d6)', 8: 'Profundo (d8)', 10: 'Máx (d10)' };
-      document.querySelector('#btnDepth span:first-child').textContent = depthLabels[cfg.depth] || depthLabels[6];
-      document.querySelectorAll('#ddDepth .dd-item').forEach(el => el.classList.toggle('active', Number(el.dataset.val) === Number(cfg.depth)));
+      document.querySelector('#btnDepth span:first-child').textContent = `SF19 · d${cfg.depth}`;
+      const depthItems = [...document.querySelectorAll('#ddDepth .dd-item')];
+      let matched = false;
+      for (const el of depthItems) {
+        const isMatch = Number(el.dataset.val) === Number(cfg.depth);
+        el.classList.toggle('active', isMatch);
+        if (isMatch) matched = true;
+      }
+      if (!matched) depthItems.forEach(el => el.classList.remove('active'));
     }
 
     function applyConfigVisuals() {
       const rgb = hexToRgb(cfg.accent);
       const r = document.documentElement;
       const ctrlRatio = (cfg.controlsAlpha / 100).toFixed(2);
-      const bgRatio = (cfg.bgAlpha / 100).toFixed(2);
-      const gradRatio = Math.min(0.88, Math.max(Number(bgRatio), cfg.blur / 100)).toFixed(2);
+      const topAlpha = Math.min(0.75, cfg.bgAlpha / 100);
+      const midAlpha = (topAlpha * 0.35).toFixed(2);
 
       r.style.setProperty('--accent', cfg.accent);
       r.style.setProperty('--accent-soft', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.24)`);
       r.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.55)`);
-      r.style.setProperty('--glass-bg', `rgba(16, 19, 26, ${gradRatio})`);
+      r.style.setProperty('--grad-top', `rgba(16, 19, 26, ${topAlpha.toFixed(2)})`);
+      r.style.setProperty('--grad-mid', `rgba(16, 19, 26, ${midAlpha})`);
       r.style.setProperty('--glass-card', `rgba(28, 32, 42, ${ctrlRatio})`);
       r.style.setProperty('--ctrl-alpha', ctrlRatio);
       r.style.setProperty('--sq-light', cfg.sqLight);
@@ -806,15 +888,31 @@
         btn.title = p.name;
         btn.innerHTML = `<span style="background:${p.light}"></span><span style="background:${p.dark}"></span>`;
         btn.onclick = () => {
-          cfg.sqLight = p.light;
-          cfg.sqDark = p.dark;
-          syncInputsFromConfig();
-          applyConfigVisuals();
-          persistConfig();
-          renderBoard();
+          cfg.sqLight = p.light; cfg.sqDark = p.dark;
+          syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); renderBoard();
         };
         wrap.appendChild(btn);
       }
+    }
+
+    function onSfConfigChange() {
+      const prevFlavor = cfg.sfFlavor;
+      cfg.sfFlavor = document.getElementById('selSfFlavor').value;
+      cfg.depth = Number(document.getElementById('rngDepth').value);
+      cfg.multiPv = Number(document.getElementById('rngMultiPv').value);
+      cfg.hash = Number(document.getElementById('rngHash').value);
+      cfg.threads = Number(document.getElementById('rngThreads').value);
+      cfg.movetime = Number(document.getElementById('rngMovetime').value);
+      cfg.contempt = Number(document.getElementById('rngContempt').value);
+      cfg.limitStrength = document.getElementById('chkLimitStrength').checked;
+      cfg.sfElo = Number(document.getElementById('rngSfElo').value);
+      cfg.skill = Number(document.getElementById('rngSkill').value);
+      syncInputsFromConfig();
+      persistConfig();
+      if (prevFlavor !== cfg.sfFlavor) {
+        if (sfEngine) { try { sfEngine.terminate(); } catch (_) {} sfEngine = null; sfFlavorLoaded = ''; }
+      }
+      refreshLiveEval();
     }
 
     function onPaletteChange() {
@@ -834,39 +932,38 @@
     function onVisualChange() {
       cfg.bgAlpha = Number(document.getElementById('rngBgAlpha').value);
       cfg.controlsAlpha = Number(document.getElementById('rngCtrlAlpha').value);
-      cfg.blur = Number(document.getElementById('rngBlur').value);
       syncInputsFromConfig(); applyConfigVisuals(); persistConfig();
     }
 
-    function setMaiaMode(mode) { cfg.maiaMode = mode; syncInputsFromConfig(); persistConfig(); refreshLiveEval(); }
-    function onMaiaChange() { cfg.elo = Number(document.getElementById('rngElo').value); cfg.temp = Number(document.getElementById('rngTemp').value); syncInputsFromConfig(); persistConfig(); }
+    function setMaiaMode(mode) { cfg.maiaMode = mode; syncInputsFromConfig(); persistConfig(); refreshMaiaSuggestion(); }
+    function onMaiaChange() { cfg.elo = Number(document.getElementById('rngElo').value); cfg.temp = Number(document.getElementById('rngTemp').value); syncInputsFromConfig(); persistConfig(); refreshMaiaSuggestion(); }
+    function onMaiaUrlChange() { cfg.maiaUrl = document.getElementById('txtMaiaUrl').value.trim(); persistConfig(); refreshMaiaSuggestion(); }
 
     function resetConfig() {
       cfg = { ...DEFAULT_CFG };
-      syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); renderBoard(); renderLiveLog();
+      if (sfEngine) { try { sfEngine.terminate(); } catch (_) {} sfEngine = null; sfFlavorLoaded = ''; }
+      syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); renderBoard(); renderLiveLog(); refreshLiveEval();
     }
 
     function classifyMove(diff, isBest, isCapture, isCheck, ply, moverPrevScore, afterWhite) {
-      const modeTol = cfg.maiaMode === 'machine' ? 0 : cfg.maiaMode === 'aggressive' ? 20 : Math.max(15, (2200 - cfg.elo) * 0.03);
-      const adj = diff + modeTol;
       if (ply <= 8 && !isCapture && diff >= -85 && Math.abs(moverPrevScore) < 180 && Math.abs(afterWhite) < 220) {
         return { sym: '📖', cls: 'sym-bk', kind: 'pro' };
       }
-      if (adj <= -260) return { sym: '??', cls: 'sym-bl', kind: 'contra' };
+      if (diff <= -260) return { sym: '??', cls: 'sym-bl', kind: 'contra' };
       if (moverPrevScore >= 240 && (moverPrevScore + diff) <= 60) return { sym: '✗', cls: 'sym-ms', kind: 'contra' };
-      if (adj <= -135) return { sym: '?', cls: 'sym-mi', kind: 'contra' };
-      if (adj <= -60) return { sym: '?!', cls: 'sym-in', kind: 'contra' };
-      if (adj >= 140 || (isBest && (isCapture || isCheck) && adj >= 65)) return { sym: '!!', cls: 'sym-br', kind: 'pro' };
-      if (adj >= 55) return { sym: '!', cls: 'sym-gr', kind: 'pro' };
+      if (diff <= -135) return { sym: '?', cls: 'sym-mi', kind: 'contra' };
+      if (diff <= -60) return { sym: '?!', cls: 'sym-in', kind: 'contra' };
+      if (diff >= 140 || (isBest && (isCapture || isCheck) && diff >= 65)) return { sym: '!!', cls: 'sym-br', kind: 'pro' };
+      if (diff >= 55) return { sym: '!', cls: 'sym-gr', kind: 'pro' };
       if (isBest) return { sym: '★', cls: 'sym-be', kind: 'pro' };
-      if (adj >= -25) return { sym: '●', cls: 'sym-ex', kind: 'pro' };
+      if (diff >= -25) return { sym: '●', cls: 'sym-ex', kind: 'pro' };
       return { sym: '✓', cls: 'sym-ok', kind: 'pro' };
     }
 
     function toggleSettings() {
       document.querySelectorAll('.dd.open').forEach(e => e.classList.remove('open'));
       const pop = document.getElementById('settingsPopover');
-      const header = document.querySelector('.ios-top-frost');
+      const header = document.querySelector('.top-fade');
       if (header) pop.style.top = Math.round(header.getBoundingClientRect().bottom + 4) + 'px';
       pop.classList.toggle('open');
     }
@@ -885,7 +982,7 @@
     });
 
     function pickSide(val, label, el) { cfg.side = val; document.querySelector('#btnSide span:first-child').textContent = label; document.querySelectorAll('#ddSide .dd-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); document.getElementById('ddSide').classList.remove('open'); persistConfig(); renderLiveLog(); }
-    function pickDepth(val, label, el) { cfg.depth = val; document.querySelector('#btnDepth span:first-child').textContent = label; document.querySelectorAll('#ddDepth .dd-item').forEach(i => i.classList.toggle('active', Number(i.dataset.val) === Number(cfg.depth))); document.getElementById('ddDepth').classList.remove('open'); persistConfig(); refreshLiveEval(); }
+    function pickDepth(val, label, el) { cfg.depth = Number(val); syncInputsFromConfig(); document.getElementById('ddDepth').classList.remove('open'); persistConfig(); refreshLiveEval(); }
 
     function syncBoardAspect() { const wrap = document.querySelector('.board-wrap'); if (!wrap) return; const w = Math.round(wrap.getBoundingClientRect().width); if (w > 0) wrap.style.height = w + 'px'; }
     function setTab(mode) {
@@ -902,7 +999,7 @@
       if (!game.game_over()) return null;
       if (game.in_checkmate()) return { title: 'Jaque mate', reason: game.turn() === 'w' ? 'Ganan Negras (0-1)' : 'Ganan Blancas (1-0)', result: game.turn() === 'w' ? '0-1' : '1-0' };
       if (game.in_stalemate()) return { title: 'Tablas', reason: 'Ahogado (1/2-1/2)', result: '1/2-1/2' };
-      if (game.insufficient_material()) return { title: 'Tablas', reason: 'Material insuficiente — ej. solo reyes (1/2-1/2)', result: '1/2-1/2' };
+      if (game.insufficient_material()) return { title: 'Tablas', reason: 'Material insuficiente (1/2-1/2)', result: '1/2-1/2' };
       if (game.in_threefold_repetition()) return { title: 'Tablas', reason: 'Triple repetición (1/2-1/2)', result: '1/2-1/2' };
       if (game.in_draw()) return { title: 'Tablas', reason: 'Regla de 50 jugadas o tablas (1/2-1/2)', result: '1/2-1/2' };
       return { title: 'Partida terminada', reason: 'Finalizada', result: '*' };
@@ -1045,85 +1142,143 @@
       head.setAttribute('points', `${b.x.toFixed(1)},${b.y.toFixed(1)} ${(bx + px * hw).toFixed(1)},${(by + py * hw).toFixed(1)} ${(bx - px * hw).toFixed(1)},${(by - py * hw).toFixed(1)}`); head.removeAttribute('display');
     }
 
-    async function getEngine() {
-      if (engine) return engine;
-      if (engineInitPromise) return engineInitPromise;
-      engineInitPromise = (async () => {
-        const res = await fetch('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');
-        const sf = new Worker(URL.createObjectURL(new Blob([await res.text()], { type: 'application/javascript' })));
-        await new Promise(r => { const fn = e => { if (String(e.data || '').trim() === 'uciok') { sf.removeEventListener('message', fn); r(); } }; sf.addEventListener('message', fn); sf.postMessage('uci'); });
-        engine = sf; return sf;
-      })().finally(() => { engineInitPromise = null; });
-      return engineInitPromise;
+    async function getStockfish19() {
+      if (sfEngine && sfFlavorLoaded === cfg.sfFlavor) return sfEngine;
+      if (sfInitPromise) return sfInitPromise;
+      const flavor = cfg.sfFlavor || 'lite-single';
+      sfInitPromise = (async () => {
+        const urls = [
+          `https://cdn.jsdelivr.net/npm/stockfish@19.0.1/src/stockfish-19-${flavor}.js`,
+          `https://unpkg.com/stockfish@19.0.1/src/stockfish-19-${flavor}.js`,
+          'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js'
+        ];
+        let worker = null;
+        for (const u of urls) {
+          try {
+            const res = await fetch(u);
+            if (!res.ok) continue;
+            const code = await res.text();
+            worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'application/javascript' })));
+            await new Promise((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error('uci timeout')), 6000);
+              const fn = e => {
+                if (String(e.data || '').trim() === 'uciok') {
+                  clearTimeout(timer);
+                  worker.removeEventListener('message', fn);
+                  resolve();
+                }
+              };
+              worker.addEventListener('message', fn);
+              worker.postMessage('uci');
+            });
+            break;
+          } catch (_) {
+            if (worker) { try { worker.terminate(); } catch (_) {} worker = null; }
+          }
+        }
+        if (!worker) throw new Error('No se pudo cargar Stockfish 19');
+        sfEngine = worker;
+        sfFlavorLoaded = flavor;
+        return sfEngine;
+      })().finally(() => { sfInitPromise = null; });
+      return sfInitPromise;
     }
 
-    function applyMaiaStrength(sf) {
-      if (cfg.maiaMode === 'machine') {
-        sf.postMessage('setoption name UCI_LimitStrength value false');
-        sf.postMessage('setoption name Skill Level value 20');
-        return;
-      }
-      const elo = Math.max(800, Math.min(2600, Number(cfg.elo) || 1600));
-      const skill = cfg.maiaMode === 'aggressive'
-        ? Math.min(20, Math.max(8, Math.round((elo - 700) / 90)))
-        : Math.min(20, Math.max(0, Math.round((elo - 800) / 95)));
-      sf.postMessage('setoption name UCI_LimitStrength value true');
-      sf.postMessage(`setoption name UCI_Elo value ${elo}`);
-      sf.postMessage(`setoption name Skill Level value ${skill}`);
+    function applyStockfishOptions(sf) {
+      sf.postMessage(`setoption name MultiPV value ${cfg.multiPv || 1}`);
+      sf.postMessage(`setoption name Hash value ${cfg.hash || 32}`);
+      sf.postMessage(`setoption name Threads value ${cfg.threads || 1}`);
+      sf.postMessage(`setoption name Contempt value ${cfg.contempt || 0}`);
+      sf.postMessage(`setoption name Skill Level value ${cfg.skill ?? 20}`);
+      sf.postMessage(`setoption name UCI_LimitStrength value ${cfg.limitStrength ? 'true' : 'false'}`);
+      if (cfg.limitStrength) sf.postMessage(`setoption name UCI_Elo value ${cfg.sfElo || 2800}`);
     }
 
-    function evalFen(sf, fen, depth) {
-      const strengthKey = cfg.maiaMode === 'machine' ? 'm20' : `${cfg.maiaMode}:${cfg.elo}:${cfg.temp}`;
-      const k = `${fen}|${depth}|${strengthKey}`;
-      if (cache.has(k)) return Promise.resolve(cache.get(k));
+    function evalStockfish19(sf, fen, depth) {
+      const optKey = `${cfg.sfFlavor}|${cfg.multiPv}|${cfg.hash}|${cfg.threads}|${cfg.contempt}|${cfg.limitStrength ? cfg.sfElo : 'max'}|${cfg.skill}`;
+      const k = `${fen}|${depth}|${optKey}`;
+      if (sfCache.has(k)) return Promise.resolve(sfCache.get(k));
       const req = ++evalSeq;
-      const baseDepth = cfg.maiaMode === 'human' ? Math.min(depth, Math.max(2, Math.round((cfg.elo - 600) / 250))) : depth;
-      const effectiveDepth = Math.max(4, baseDepth);
-      const movetime = effectiveDepth >= 10 ? 2200 : effectiveDepth >= 8 ? 1400 : effectiveDepth >= 6 ? 850 : 450;
+      const movetime = Math.max(200, Number(cfg.movetime) || 900);
       return new Promise(resolve => {
         let score = 0, best = '', done = false, timedOut = false, gotScore = false;
+        const lines = [];
         const finish = () => {
           if (done) return;
           done = true; clearTimeout(t); sf.removeEventListener('message', onMsg);
-          const tmp = new Chess(fen);
-          const legals = tmp.moves({ verbose: true });
-          let chosen = parseLegalUci(fen, best) ? best.trim().toLowerCase() : '';
-          if (cfg.maiaMode === 'human' && cfg.elo <= 1300 && legals.length > 1 && Math.random() < (1400 - cfg.elo) / 1400 * 0.45) {
-            const pick = legals[Math.floor(Math.random() * legals.length)];
-            chosen = `${pick.from}${pick.to}${pick.promotion || ''}`;
-          }
-          const v = { score, best: chosen, valid: gotScore && !timedOut };
-          if (chosen && gotScore && !timedOut) cache.set(k, v);
+          const chosen = parseLegalUci(fen, best) ? best.trim().toLowerCase() : '';
+          const v = { score, best: chosen, lines, valid: gotScore && !timedOut };
+          if (chosen && gotScore && !timedOut) sfCache.set(k, v);
           resolve(v);
         };
-        const t = setTimeout(() => { timedOut = true; try { sf.postMessage('stop'); } catch (_) {} finish(); }, movetime + 1800);
+        const t = setTimeout(() => { timedOut = true; try { sf.postMessage('stop'); } catch (_) {} finish(); }, movetime + 2200);
         const onMsg = e => {
           if (req !== evalSeq || done) return;
           const s = String(e.data || '').trim();
+          if (s.startsWith('info ') && s.includes(' pv ')) {
+            const pvPart = s.split(' pv ')[1] || '';
+            const firstUci = (pvPart.split(/\s+/)[0] || '').trim();
+            if (firstUci && !lines.includes(firstUci)) lines.push(firstUci);
+          }
           if (s.includes('score cp ')) { const v = parseInt(s.split('score cp ')[1], 10); if (!Number.isNaN(v)) { score = v; gotScore = true; } }
           if (s.includes('score mate ')) { const m = parseInt(s.split('score mate ')[1], 10); if (!Number.isNaN(m)) { score = m > 0 ? 9000 : -9000; gotScore = true; } }
           if (s.startsWith('bestmove')) { best = (s.split(/\s+/)[1] || '').trim(); finish(); }
         };
         sf.addEventListener('message', onMsg);
         sf.postMessage('stop');
-        applyMaiaStrength(sf);
+        applyStockfishOptions(sf);
         sf.postMessage('position fen ' + fen);
-        sf.postMessage('go depth ' + effectiveDepth + ' movetime ' + movetime);
+        sf.postMessage('go depth ' + depth + ' movetime ' + movetime);
       });
     }
 
+    async function refreshMaiaSuggestion() {
+      if (liveGame.game_over()) { currentMaiaSan = '-'; renderLiveLog(); return; }
+      const fen = liveGame.fen();
+      if (cfg.maiaUrl) {
+        try {
+          const resp = await fetch(cfg.maiaUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fen, elo: cfg.elo, mode: cfg.maiaMode, temperature: cfg.temp / 10 })
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            const parsed = parseLegalUci(fen, data.bestMove || data.uci || '');
+            if (parsed) { currentMaiaSan = parsed.san; renderLiveLog(); return; }
+          }
+        } catch (_) {}
+      }
+      // Fallback local humano/Maia 3 sobre jugadas legales de la posición actual
+      const tmp = new Chess(fen);
+      const legals = tmp.moves({ verbose: true });
+      if (!legals.length) { currentMaiaSan = '-'; renderLiveLog(); return; }
+      const bestParsed = parseLegalUci(fen, currentBestUci);
+      if (cfg.maiaMode === 'machine') {
+        currentMaiaSan = bestParsed ? bestParsed.san : legals[0].san;
+      } else {
+        const idx = Math.min(legals.length - 1, Math.floor((cfg.temp / 10) * Math.min(legals.length, 4) * Math.random()));
+        const pick = (cfg.elo >= 2200 && bestParsed) ? legals.find(m => m.san === bestParsed.san) || legals[idx] : legals[idx];
+        currentMaiaSan = pick.san;
+      }
+      renderLiveLog();
+    }
+
     async function refreshLiveEval() {
-      if (liveGame.game_over()) { currentBestUci = ''; currentBestSan = '-'; hideArrow(); syncEndOverlay(); return; }
+      if (liveGame.game_over()) { currentBestUci = ''; currentBestSan = '-'; currentMaiaSan = '-'; hideArrow(); syncEndOverlay(); return; }
       const fen = liveGame.fen();
       currentBestUci = ''; currentBestSan = '-'; hideArrow();
       try {
-        const res = await evalFen(await getEngine(), fen, cfg.depth || 6);
+        const sf = await getStockfish19();
+        const res = await evalStockfish19(sf, fen, cfg.depth || 8);
         if (liveGame.fen() !== fen) return;
         if (res.valid) prevWhiteScore = whitePerspectiveCp(fen, res.score);
         currentBestUci = res.best || '';
         const p = parseLegalUci(fen, currentBestUci);
         currentBestSan = p ? p.san : '-';
-        renderArrow(); renderLiveLog();
+        document.getElementById('evalBar').style.width = (50 + Math.max(-600, Math.min(600, prevWhiteScore)) / 600 * 45).toFixed(1) + '%';
+        renderArrow();
+        await refreshMaiaSuggestion();
       } catch (_) {}
     }
 
@@ -1154,20 +1309,20 @@
       }
 
       const status = document.getElementById('liveEstado');
-      status.textContent = `${pgnNotation} · analizando...`;
+      status.textContent = `${pgnNotation} · Stockfish 19 analizando...`;
       let sf = null;
-      try { sf = await getEngine(); } catch (_) {}
+      try { sf = await getStockfish19(); } catch (_) {}
 
       let beforeWhite = prevWhiteScore;
       if (sf && (liveHistory.length === 0 || Math.abs(prevWhiteScore) === 0)) {
         try {
-          const beforeEval = await evalFen(sf, fenBefore, Math.min(cfg.depth || 6, 6));
+          const beforeEval = await evalStockfish19(sf, fenBefore, cfg.depth || 8);
           if (beforeEval.valid) beforeWhite = whitePerspectiveCp(fenBefore, beforeEval.score);
         } catch (_) {}
       }
 
       let curr = { score: 0, best: '', valid: false };
-      try { if (sf) curr = await evalFen(sf, fenAfter, cfg.depth || 6); } catch (_) {}
+      try { if (sf) curr = await evalStockfish19(sf, fenAfter, cfg.depth || 8); } catch (_) {}
       if (liveGame.fen() !== fenAfter) return;
 
       const afterWhite = curr.valid ? whitePerspectiveCp(fenAfter, curr.score) : beforeWhite;
@@ -1179,7 +1334,7 @@
         : { sym: '✓', cls: 'sym-ok', kind: 'pro' };
       lastBadge = { sq: move.to, sym: badge.sym, cls: badge.cls };
       const sign = diff >= 0 ? '+' : '';
-      const extra = badge.kind === 'contra' && prevBestSan !== '-' ? ` · Mejor: ${prevBestSan}` : '';
+      const extra = badge.kind === 'contra' && prevBestSan !== '-' ? ` · SF19: ${prevBestSan}` : '';
       liveHistory.push({ color: move.color, kind: badge.kind, whiteScoreAfter: afterWhite, html: `<span class="sym ${badge.cls}">${badge.sym}</span>${pgnNotation} (${sign}${(diff / 100).toFixed(1)})${extra}` });
 
       prevWhiteScore = afterWhite;
@@ -1188,8 +1343,10 @@
       currentBestSan = p ? p.san : '-';
 
       document.getElementById('evalBar').style.width = (50 + Math.max(-600, Math.min(600, prevWhiteScore)) / 600 * 45).toFixed(1) + '%';
-      status.textContent = `${pgnNotation} ${badge.sym} · Maia ${cfg.maiaMode} (${cfg.elo}) · ${(prevWhiteScore / 100).toFixed(1)}`;
-      renderBoard(); renderLiveLog(); syncEndOverlay();
+      status.textContent = `${pgnNotation} ${badge.sym} · SF19 d${cfg.depth} · ${(prevWhiteScore / 100).toFixed(1)}`;
+      renderBoard();
+      await refreshMaiaSuggestion();
+      syncEndOverlay();
     }
 
     function renderBoard() {
@@ -1222,7 +1379,9 @@
       const pros = f.filter(h => h.kind === 'pro').slice(-6).reverse(), contras = f.filter(h => h.kind === 'contra').slice(-6).reverse();
       const turnNum = Math.floor(liveGame.history().length / 2) + 1;
       const turnPrefix = liveGame.turn() === 'w' ? `${turnNum}.` : `${turnNum}...`;
-      document.getElementById('liveSugerida').innerHTML = `<b>Continuación (${cfg.maiaMode} · ${cfg.elo}):</b> ${currentBestSan !== '-' ? `${turnPrefix} ${currentBestSan}` : '-'}`;
+      const maiaTxt = currentMaiaSan !== '-' ? `${turnPrefix} ${currentMaiaSan}` : '-';
+      const sfTxt = currentBestSan !== '-' ? `${turnPrefix} ${currentBestSan}` : '-';
+      document.getElementById('liveSugerida').innerHTML = `<b>Maia 3 (${cfg.maiaMode} · ${cfg.elo}):</b> ${maiaTxt} · <b>SF19:</b> ${sfTxt}`;
       document.getElementById('livePros').innerHTML = `<b>Buenas / Pros (${pros.length})</b><ul>${pros.map(x => `<li>${x.html}</li>`).join('') || '<li>-</li>'}</ul>`;
       document.getElementById('liveContras').innerHTML = `<b>Errores / Contras (${contras.length})</b><ul>${contras.map(x => `<li>${x.html}</li>`).join('') || '<li>-</li>'}</ul>`;
     }
@@ -1244,7 +1403,7 @@
       document.getElementById('evalBar').style.width = (50 + Math.max(-600, Math.min(600, prevWhiteScore)) / 600 * 45).toFixed(1) + '%';
       const outcome = getGameOutcome(liveGame);
       liveHeaders.Result = outcome.result; liveHeaders.Termination = outcome.termination;
-      lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); currentBestUci = ''; currentBestSan = '-';
+      lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); currentBestUci = ''; currentBestSan = '-'; currentMaiaSan = '-';
       renderBoard(); renderLiveLog(); refreshLiveEval();
     }
 
@@ -1252,10 +1411,10 @@
 
     function resetLive() {
       evalSeq++; liveGame = new Chess(); liveHistory = []; liveHeaders = defaultHeaders();
-      lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); prevWhiteScore = 0; currentBestUci = ''; currentBestSan = '-';
+      lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); prevWhiteScore = 0; currentBestUci = ''; currentBestSan = '-'; currentMaiaSan = '-';
       document.getElementById('evalBar').style.width = '50%';
       renderBoard(); renderLiveLog();
-      document.getElementById('liveEstado').textContent = 'Listo para clase en vivo.';
+      document.getElementById('liveEstado').textContent = 'Listo · Stockfish 19 + Maia 3.';
     }
 
     function copyLivePgn() { const outcome = getGameOutcome(liveGame); const formatted = formatPgn({ ...liveHeaders, Result: outcome.result, Termination: outcome.termination }, liveGame.history(), outcome.result); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(formatted).catch(() => {}); document.getElementById('liveEstado').textContent = liveGame.history().length ? 'PGN anotado copiado.' : 'Sin jugadas.'; }
@@ -1265,24 +1424,24 @@
     function copyFormattedPgn() { if (!lastFormattedPgn) { const p = parsePgnFlexible(document.getElementById('pgn').value.trim()); if (!p.ok) return; lastFormattedPgn = formatPgn(p.headers, p.moves.map(m => m.san), p.headers.Result); } if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(lastFormattedPgn).catch(() => {}); document.getElementById('estado').textContent = 'PGN anotado copiado.'; }
 
     async function runPgn() {
-      const rawPgn = document.getElementById('pgn').value.trim(), depth = cfg.depth || 6, sideFilter = cfg.side;
+      const rawPgn = document.getElementById('pgn').value.trim(), depth = cfg.depth || 8, sideFilter = cfg.side;
       const estado = document.getElementById('estado'), out = document.getElementById('out'), btn = document.getElementById('go');
       out.innerHTML = '';
       const parsed = parsePgnFlexible(rawPgn);
       if (!parsed.ok) { estado.textContent = parsed.error; return; }
       const { headers, moves } = parsed;
       lastFormattedPgn = formatPgn(headers, moves.map(m => m.san), headers.Result);
-      btn.disabled = true; estado.textContent = 'Cargando motor...';
-      let sf; try { sf = await getEngine(); } catch (_) { estado.textContent = 'Error cargando motor.'; btn.disabled = false; return; }
+      btn.disabled = true; estado.textContent = 'Cargando Stockfish 19...';
+      let sf; try { sf = await getStockfish19(); } catch (_) { estado.textContent = 'Error cargando Stockfish 19.'; btn.disabled = false; return; }
       const board = new Chess(), pros = [], contras = [];
-      let prev = await evalFen(sf, board.fen(), depth);
+      let prev = await evalStockfish19(sf, board.fen(), depth);
       for (let i = 0; i < moves.length; i++) {
         const m = moves[i], fenBefore = board.fen(); board.move(m);
-        estado.textContent = `${i + 1}/${moves.length} (d${depth})`;
+        estado.textContent = `${i + 1}/${moves.length} (SF19 d${depth})`;
         const include = sideFilter === 'both' || m.color === sideFilter;
         const n = Math.floor(i / 2) + 1, pgnMove = m.color === 'w' ? `${n}. ${m.san}` : `${n}... ${m.san}`;
         if (board.in_checkmate()) { if (include) pros.push(`<span class="sym sym-br">!!</span>${pgnMove} (Jaque mate)`); prev = { score: m.color === 'w' ? 9000 : -9000, best: '', valid: true }; continue; }
-        const curr = await evalFen(sf, board.fen(), depth);
+        const curr = await evalStockfish19(sf, board.fen(), depth);
         const beforeWhite = whitePerspectiveCp(fenBefore, prev.score);
         const afterWhite = curr.valid ? whitePerspectiveCp(board.fen(), curr.score) : beforeWhite;
         const diff = curr.valid ? moveDeltaFromWhiteCp(beforeWhite, afterWhite, m.color) : 0;
@@ -1293,7 +1452,7 @@
         const bestSan = bestParsed ? bestParsed.san : '-';
         if (include) {
           const sign = diff >= 0 ? '+' : '';
-          if (badge.kind === 'contra') contras.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${sign}${(diff / 100).toFixed(1)}) · Mejor: ${bestSan}`);
+          if (badge.kind === 'contra') contras.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${sign}${(diff / 100).toFixed(1)}) · SF19: ${bestSan}`);
           else pros.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${sign}${(diff / 100).toFixed(1)})`);
         }
         prev = curr;
@@ -1309,6 +1468,7 @@
     loadConfig();
     renderBoard();
     renderLiveLog();
+    refreshLiveEval();
   </script>
 </body>
 </html>

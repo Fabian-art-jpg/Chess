@@ -44,9 +44,22 @@ class OverlayService : Service() {
     companion object {
         private const val CHANNEL_ID = "coach_live_overlay_channel"
         private const val NOTIFICATION_ID = 1001
-        // Reemplaza por tu URL directa de release (arm64-v8a / pie) si tienes un mirror propio
-        private const val STOCKFISH_URL =
-            "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-armv8"
+
+        // Configura aquí tus URLs directas de binarios ELF arm64-v8a (o súbelos como release/asset en tu repo)
+        private val ENGINE_MIRRORS: Map<String, List<String>> = mapOf(
+            "sf19" to listOf(
+                "https://github.com/Fabian-art-jpg/Chess/releases/latest/download/stockfish-19-arm64",
+                "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-armv8"
+            ),
+            "sf18" to listOf(
+                "https://github.com/Fabian-art-jpg/Chess/releases/latest/download/stockfish-18-arm64",
+                "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-armv8"
+            ),
+            "sf_lite" to listOf(
+                "https://github.com/Fabian-art-jpg/Chess/releases/latest/download/stockfish-lite-arm64",
+                "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-armv8"
+            )
+        )
     }
 
     override fun onCreate() {
@@ -64,7 +77,7 @@ class OverlayService : Service() {
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            dpToPx(700),
+            dpToPx(720),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -76,7 +89,7 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dpToPx(28)
+            y = dpToPx(24)
         }
 
         val webView = WebView(this).apply {
@@ -86,8 +99,8 @@ class OverlayService : Service() {
             background = createNeonDrawable(dpToPx(24), "#090F1E", "#00F5D4")
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    val r = if (minimized) view.width / 2f else dpToPx(24).toFloat()
-                    outline.setRoundRect(0, 0, view.width, view.height, r)
+                    val radius = if (minimized) view.width / 2f else dpToPx(24).toFloat()
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
                 }
             }
             webViewClient = WebViewClient()
@@ -179,7 +192,7 @@ class OverlayService : Service() {
                 }
             } else {
                 params.width = WindowManager.LayoutParams.MATCH_PARENT
-                params.height = dpToPx(700)
+                params.height = dpToPx(720)
                 params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 view.background = createNeonDrawable(dpToPx(24), "#090F1E", "#00F5D4")
@@ -199,10 +212,29 @@ class OverlayService : Service() {
         }
     }
 
-    private fun findEngineBinary(): File? {
-        val dir = File(filesDir, "engine")
-        if (!dir.exists()) return null
-        return dir.listFiles()?.firstOrNull { it.isFile && it.length() > 1024 }
+    private fun engineFile(key: String): File {
+        val safeKey = when (key) {
+            "sf19", "sf18", "sf_lite" -> key
+            else -> "sf19"
+        }
+        return File(File(filesDir, "engine"), "stockfish_$safeKey")
+    }
+
+    private fun isValidElfBinary(file: File): Boolean {
+        if (!file.exists() || file.length() < 65536) return false
+        return try {
+            file.inputStream().use { ins ->
+                val magic = ByteArray(4)
+                val n = ins.read(magic)
+                n == 4 &&
+                    magic[0] == 0x7F.toByte() &&
+                    magic[1] == 'E'.code.toByte() &&
+                    magic[2] == 'L'.code.toByte() &&
+                    magic[3] == 'F'.code.toByte()
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun startForegroundServiceNotification() {
@@ -251,7 +283,20 @@ class OverlayService : Service() {
         }
 
         @JavascriptInterface
-        fun hasStockfish(): Boolean = findEngineBinary() != null
+        fun hasStockfish(engineKey: String): Boolean {
+            return isValidElfBinary(engineFile(engineKey))
+        }
+
+        @JavascriptInterface
+        fun getEnginesStatusJson(): String {
+            val keys = listOf("sf19", "sf18", "sf_lite")
+            val entries = keys.map { k ->
+                val f = engineFile(k)
+                val ok = isValidElfBinary(f)
+                "\"$k\":{\"installed\":$ok,\"size\":${if (f.exists()) f.length() else 0L}}"
+            }
+            return "{${entries.joinToString(",")}}"
+        }
 
         @JavascriptInterface
         fun saveConfig(json: String) {
@@ -262,102 +307,152 @@ class OverlayService : Service() {
         fun loadConfig(): String = prefs.getString("overlay_config", "{}") ?: "{}"
 
         @JavascriptInterface
-        fun downloadStockfish() {
+        fun downloadStockfish(engineKey: String) {
+            val key = if (engineKey in ENGINE_MIRRORS) engineKey else "sf19"
+            val mirrors = ENGINE_MIRRORS[key].orEmpty()
+
             Thread {
-                try {
-                    val dir = File(filesDir, "engine").apply { mkdirs() }
-                    val target = File(dir, "stockfish")
-                    val conn = (URL(STOCKFISH_URL).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15000
-                        readTimeout = 30000
-                        instanceFollowRedirects = true
-                    }
-                    conn.inputStream.use { input ->
-                        FileOutputStream(target).use { output ->
-                            val buf = ByteArray(8192)
-                            var total = 0L
-                            val contentLen = conn.contentLengthLong.coerceAtLeast(1L)
-                            while (true) {
-                                val read = input.read(buf)
-                                if (read == -1) break
-                                output.write(buf, 0, read)
-                                total += read
-                                val pct = ((total * 100) / contentLen).toInt().coerceIn(0, 99)
-                                mainHandler.post {
-                                    overlayView?.evaluateJavascript(
-                                        "window.onEngineDownloadProgress?.($pct, 'Descargando Stockfish...$pct%');",
-                                        null
-                                    )
+                val dir = File(filesDir, "engine").apply { mkdirs() }
+                val target = engineFile(key)
+                val temp = File(dir, "${target.name}.part")
+                var lastError = "Sin espejos disponibles"
+
+                for (urlStr in mirrors) {
+                    try {
+                        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 15000
+                            readTimeout = 45000
+                            instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "CoachLiveOverlay/1.0")
+                        }
+                        val code = conn.responseCode
+                        if (code !in 200..299) {
+                            lastError = "HTTP $code en$urlStr"
+                            conn.disconnect()
+                            continue
+                        }
+
+                        val contentLen = conn.contentLengthLong.coerceAtLeast(1L)
+                        var total = 0L
+                        conn.inputStream.use { input ->
+                            FileOutputStream(temp).use { out ->
+                                val buf = ByteArray(16384)
+                                while (true) {
+                                    val read = input.read(buf)
+                                    if (read == -1) break
+                                    out.write(buf, 0, read)
+                                    total += read
+                                    val pct = ((total * 100) / contentLen).toInt().coerceIn(0, 99)
+                                    mainHandler.post {
+                                        overlayView?.evaluateJavascript(
+                                            "window.onEngineDownloadProgress?.('$key',$pct, 'Descargando $key...$pct%');",
+                                            null
+                                        )
+                                    }
                                 }
                             }
                         }
+
+                        if (!isValidElfBinary(temp)) {
+                            lastError = "El archivo descargado no es un binario ELF válido (posible HTML/404)"
+                            temp.delete()
+                            continue
+                        }
+
+                        if (target.exists()) target.delete()
+                        temp.renameTo(target)
+                        target.setExecutable(true, false)
+
+                        mainHandler.post {
+                            overlayView?.evaluateJavascript(
+                                "window.onEngineDownloadDone?.('$key', true, '$key instalado (${target.length() / 1024} KB)');",
+                                null
+                            )
+                        }
+                        return@Thread
+                    } catch (e: Exception) {
+                        lastError = e.message ?: "Error de red"
+                        temp.delete()
                     }
-                    target.setExecutable(true, false)
-                    mainHandler.post {
-                        overlayView?.evaluateJavascript(
-                            "window.onEngineDownloadDone?.(true, 'Stockfish listo en files/engine');",
-                            null
-                        )
-                    }
-                } catch (e: Exception) {
-                    mainHandler.post {
-                        val msg = (e.message ?: "Error de red").replace("'", "")
-                        overlayView?.evaluateJavascript(
-                            "window.onEngineDownloadDone?.(false, 'No se pudo descargar: $msg');",
-                            null
-                        )
-                    }
+                }
+
+                val cleanErr = lastError.replace("'", "").replace("\n", " ")
+                mainHandler.post {
+                    overlayView?.evaluateJavascript(
+                        "window.onEngineDownloadDone?.('$key', false, 'Fallo $key:$cleanErr');",
+                        null
+                    )
                 }
             }.start()
         }
 
         @JavascriptInterface
-        fun requestEngineEval(engineMode: String, studentSide: String, fenOrMoves: String) {
-            val bin = findEngineBinary()
-            if (bin == null) {
+        fun requestEngineEval(engineKey: String, studentSide: String, movesUci: String) {
+            val key = if (engineKey in ENGINE_MIRRORS) engineKey else "sf19"
+            val bin = engineFile(key)
+            if (!isValidElfBinary(bin)) {
                 mainHandler.post {
                     overlayView?.evaluateJavascript(
-                        "window.onEngineMissing?.('Stockfish no está instalado. Descárgalo para evaluar.');",
+                        "window.onEngineMissing?.('$key', 'Falta el binario ELF de$key. Descárgalo en Configuración (⚙).');",
                         null
                     )
                 }
                 return
             }
+
             Thread {
                 try {
+                    val posCmd = if (movesUci.isBlank()) "position startpos" else "position startpos moves $movesUci"
                     val proc = ProcessBuilder(bin.absolutePath)
                         .redirectErrorStream(true)
                         .start()
+
                     proc.outputStream.bufferedWriter().use { w ->
-                        w.write("uci\nisready\nposition startpos moves $fenOrMoves\ngo depth 10\nquit\n")
+                        w.write("uci\nisready\n$posCmd\ngo depth 12\nquit\n")
                         w.flush()
                     }
+
                     val lines = proc.inputStream.bufferedReader().readLines()
                     val bestMove = lines.lastOrNull { it.startsWith("bestmove ") }
                         ?.removePrefix("bestmove ")?.split(" ")?.firstOrNull() ?: ""
-                    val cpLine = lines.lastOrNull { it.contains(" score cp ") || it.contains(" score mate ") }
-                    val evalText = when {
-                        cpLine == null -> "Motor listo"
-                        cpLine.contains(" score mate ") -> {
-                            val m = cpLine.substringAfter(" score mate ").split(" ").firstOrNull() ?: "0"
-                            "Mate en $m"
-                        }
-                        else -> {
-                            val cp = cpLine.substringAfter(" score cp ").split(" ").firstOrNull()?.toIntOrNull() ?: 0
-                            val pawns = cp / 100.0
-                            "Eval: ${if (pawns >= 0) "+" else ""}${"%.1f".format(pawns)} ($engineMode · $studentSide)"
+
+                    val infoLine = lines.lastOrNull { it.contains(" score cp ") || it.contains(" score mate ") }
+                    var cpValue: Int? = null
+                    var mateValue: Int? = null
+
+                    if (infoLine != null) {
+                        if (infoLine.contains(" score mate ")) {
+                            mateValue = infoLine.substringAfter(" score mate ").split(" ").firstOrNull()?.toIntOrNull()
+                        } else if (infoLine.contains(" score cp ")) {
+                            cpValue = infoLine.substringAfter(" score cp ").split(" ").firstOrNull()?.toIntOrNull()
                         }
                     }
+
+                    val evalText = when {
+                        mateValue != null -> "Mate en $mateValue ($key)"
+                        cpValue != null -> {
+                            val pawns = cpValue / 100.0
+                            val sign = if (pawns >= 0) "+" else ""
+                            "Eval: $sign${"\%.2f".format(pawns)} ($key)"
+                        }
+                        else -> "Eval lista ($key)"
+                    }
+
+                    val cpSafe = cpValue ?: 0
+                    val mateSafe = mateValue ?: 9999
+                    val safeText = evalText.replace("'", "")
+
                     mainHandler.post {
                         overlayView?.evaluateJavascript(
-                            "window.receiveEngineEval?.('$bestMove', '✓', '$evalText');",
+                            "window.receiveEngineEval?.('$key', '$studentSide', '$bestMove',$cpSafe, $mateSafe, '$safeText');",
                             null
                         )
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    val msg = (e.message ?: "Error al ejecutar binario").replace("'", "")
                     mainHandler.post {
                         overlayView?.evaluateJavascript(
-                            "window.onEngineMissing?.('Binario incompatible o sin permisos de ejecución.');",
+                            "window.onEngineMissing?.('$key', '$msg');",
                             null
                         )
                     }

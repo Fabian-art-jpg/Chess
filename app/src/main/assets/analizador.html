@@ -8,8 +8,9 @@
     :root {
       --accent: #1976d2;
       --accent-soft: rgba(25, 118, 210, 0.28);
-      --glass-bg: rgba(16, 19, 26, 0.45);
-      --glass-card: rgba(28, 32, 42, 0.72);
+      --accent-glow: rgba(25, 118, 210, 0.72);
+      --glass-bg: rgba(16, 19, 26, 0.72);
+      --glass-card: rgba(28, 32, 42, 0.88);
       --ctrl-alpha: 0.88;
       --glass-blur: 12px;
       --sq-light: #d8c3a5;
@@ -45,15 +46,11 @@
       margin-bottom: 8px;
       position: relative;
     }
-    .tabs {
-      display: flex;
-      gap: 6px;
-      flex: 1;
-    }
+    .tabs { display: flex; gap: 6px; flex: 1; }
     .tab {
       flex: 1;
       padding: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid var(--accent-glow);
       background: var(--glass-card);
       color: var(--muted);
       border-radius: 12px;
@@ -65,9 +62,8 @@
     .tab.active {
       background: var(--accent);
       color: #fff;
-      border-color: var(--accent);
+      border-color: #fff;
       opacity: 1;
-      box-shadow: 0 0 12px var(--accent-soft);
     }
 
     .gear-btn {
@@ -76,7 +72,7 @@
       flex: 0 0 38px;
       padding: 0;
       border-radius: 12px;
-      border: 1.5px solid var(--accent);
+      border: 1.5px solid #fff;
       background: var(--glass-card);
       color: #fff;
       font-size: 17px;
@@ -101,7 +97,7 @@
       background: rgba(16, 18, 24, 0.96);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 18px var(--accent-soft);
     }
     .settings-popover.open { display: block; }
     .settings-title {
@@ -138,9 +134,25 @@
       color: #e6ecf5;
     }
     .set-row input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
       flex: 1;
       max-width: 125px;
-      accent-color: var(--accent);
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      padding: 0;
+      border: 0;
+    }
+    .set-row input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--accent-glow);
     }
     .set-row input[type="color"] {
       width: 44px;
@@ -167,11 +179,7 @@
       outline: 2px solid #fff;
       outline-offset: 1px;
     }
-    .mode-row {
-      display: flex;
-      gap: 4px;
-      margin-bottom: 8px;
-    }
+    .mode-row { display: flex; gap: 4px; margin-bottom: 8px; }
     .mode-btn {
       flex: 1;
       padding: 6px 4px;
@@ -184,22 +192,14 @@
     }
     .mode-btn.active {
       background: var(--accent);
-      border-color: var(--accent);
+      border-color: #fff;
       color: #fff;
     }
 
     .view { display: none; }
     .view.active { display: block; }
-    .row2 {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 6px;
-      position: relative;
-    }
-    .row2 > * {
-      flex: 1;
-      min-width: 0;
-    }
+    .row2 { display: flex; gap: 6px; margin-bottom: 6px; position: relative; }
+    .row2 > * { flex: 1; min-width: 0; }
 
     input, textarea, button {
       width: 100%;
@@ -210,23 +210,54 @@
       background: var(--glass-card);
       color: #fff;
     }
+
+    button,
+    .tab,
+    .gear-btn,
+    .dd-btn,
+    .promo-btn {
+      position: relative;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        0 0 8px var(--accent-soft),
+        inset 0 0 6px rgba(255, 255, 255, 0.06);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
     button {
       background: var(--accent);
-      border-color: var(--accent);
+      border-color: var(--accent-glow);
       font-weight: 700;
       opacity: var(--ctrl-alpha);
     }
-    button.sec {
+    button.sec,
+    .tab:not(.active),
+    .dd-btn {
       background: var(--glass-card);
-      border-color: rgba(255, 255, 255, 0.16);
+      border-color: var(--accent-glow);
+      box-shadow:
+        0 0 6px var(--accent-soft),
+        0 0 14px var(--accent-soft);
+    }
+    button:not(.sec):active,
+    .tab.active,
+    .gear-btn,
+    .mode-btn.active {
+      border-color: #fff;
+      box-shadow:
+        0 0 6px var(--accent-glow),
+        0 0 16px var(--accent-glow),
+        0 0 28px var(--accent-soft);
+    }
+    button.sec:active,
+    .dd-btn:active {
+      border-color: #fff;
+      box-shadow:
+        0 0 10px var(--accent-glow),
+        0 0 22px var(--accent-soft);
     }
     button:disabled { opacity: 0.45; }
-    textarea {
-      height: 96px;
-      font-family: monospace;
-      font-size: 11.5px;
-      resize: vertical;
-    }
+    textarea { height: 96px; font-family: monospace; font-size: 11.5px; resize: vertical; }
 
     .dd { position: relative; }
     .dd-btn {
@@ -238,8 +269,6 @@
       border-radius: 12px;
       font-size: 12.5px;
       font-weight: 600;
-      border: 1px solid var(--accent);
-      background: var(--glass-card);
       color: #fff;
       text-align: left;
       opacity: var(--ctrl-alpha);
@@ -255,7 +284,7 @@
       border: 1px solid var(--accent);
       border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7), 0 0 14px var(--accent-soft);
     }
     .dd.open .dd-menu { display: block; }
     .dd-item {
@@ -266,11 +295,7 @@
       cursor: pointer;
     }
     .dd-item:last-child { border-bottom: 0; }
-    .dd-item.active {
-      background: var(--accent);
-      color: #fff;
-      font-weight: 700;
-    }
+    .dd-item.active { background: var(--accent); color: #fff; font-weight: 700; }
 
     .bar-wrap {
       height: 12px;
@@ -281,12 +306,7 @@
       border: 1px solid rgba(255, 255, 255, 0.16);
       opacity: var(--ctrl-alpha);
     }
-    .bar-fill {
-      height: 100%;
-      width: 50%;
-      background: #eef2f7;
-      transition: width 0.25s ease;
-    }
+    .bar-fill { height: 100%; width: 50%; background: #eef2f7; transition: width 0.25s ease; }
 
     .board-wrap {
       position: relative;
@@ -297,7 +317,7 @@
       border-radius: 14px;
       overflow: hidden;
       border: 1.5px solid var(--accent);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 14px var(--accent-soft);
     }
     .board {
       display: grid;
@@ -327,8 +347,8 @@
       user-select: none;
       overflow: visible;
     }
-    .sq.light { background: var(--sq-light); color: #111; }
-    .sq.dark { background: var(--sq-dark); color: #111; }
+    .sq.light { background-color: var(--sq-light) !important; color: #111; }
+    .sq.dark { background-color: var(--sq-dark) !important; color: #111; }
     .sq.sel { outline: 3px solid #ffeb3b; outline-offset: -3px; z-index: 2; }
     .sq.target { box-shadow: inset 0 0 0 3px rgba(76, 175, 80, 0.92); }
     .sq.last { box-shadow: inset 0 0 0 3px var(--accent); }
@@ -353,6 +373,29 @@
       pointer-events: none;
     }
 
+    .end-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      background: rgba(10, 12, 18, 0.84);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px;
+      text-align: center;
+      animation: endPop 0.28s ease-out;
+    }
+    .end-overlay.open { display: flex; }
+    .end-title { font-size: 18px; font-weight: 800; color: #fff; }
+    .end-reason { font-size: 12.5px; color: var(--muted); }
+    @keyframes endPop {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
     .promo-modal {
       display: none;
       position: fixed;
@@ -372,16 +415,7 @@
       border: 1.5px solid var(--accent);
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75);
     }
-    .promo-btn {
-      width: 54px;
-      height: 54px;
-      font-size: 28px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      opacity: 1;
-    }
+    .promo-btn { width: 54px; height: 54px; font-size: 28px; display: flex; align-items: center; justify-content: center; padding: 0; opacity: 1; }
 
     .box {
       margin-top: 8px;
@@ -395,23 +429,9 @@
     .pro { border-left: 3.5px solid #4caf50; }
     .contra { border-left: 3.5px solid #f44336; }
     .live-note { border-left: 3.5px solid var(--accent); }
-    .pgn-meta {
-      border-left: 3.5px solid #ffb300;
-      white-space: pre-wrap;
-      font-family: monospace;
-      font-size: 11px;
-    }
+    .pgn-meta { border-left: 3.5px solid #ffb300; white-space: pre-wrap; font-family: monospace; font-size: 11px; }
 
-    .sym {
-      display: inline-block;
-      min-width: 24px;
-      padding: 1px 5px;
-      margin-right: 4px;
-      border-radius: 6px;
-      font-weight: 800;
-      text-align: center;
-      font-size: 11px;
-    }
+    .sym { display: inline-block; min-width: 24px; padding: 1px 5px; margin-right: 4px; border-radius: 6px; font-weight: 800; text-align: center; font-size: 11px; }
     .sym-br { background: #1baca6; color: #fff; }
     .sym-gr { background: #5c8bb0; color: #fff; }
     .sym-be { background: #96bc4b; color: #111; }
@@ -425,11 +445,7 @@
 
     ul { margin: 4px 0 0; padding-left: 16px; }
     li { margin-bottom: 3px; }
-    #estado, #liveEstado {
-      margin-top: 6px;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
+    #estado, #liveEstado { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -541,6 +557,14 @@
           <line id="bestArrowShaft" x1="0" y1="0" x2="0" y2="0" stroke="rgba(0, 200, 255, 0.9)" stroke-width="6" stroke-linecap="round" display="none" />
           <polygon id="bestArrowHead" points="0,0 0,0 0,0" fill="rgba(0, 200, 255, 0.95)" display="none" />
         </svg>
+        <div id="endOverlay" class="end-overlay">
+          <div id="endTitle" class="end-title">Partida terminada</div>
+          <div id="endReason" class="end-reason">Tablas</div>
+          <div class="row2" style="width:100%;max-width:220px;">
+            <button type="button" onclick="resetLive()">Reiniciar</button>
+            <button type="button" class="sec" onclick="sendLiveToPgn()">Ver PGN</button>
+          </div>
+        </div>
       </div>
       <div class="row2" style="margin-top:8px;">
         <input id="sanInput" type="text" placeholder="SAN/UCI (ej. e4, exd5, e7e8q, O-O)" onkeydown="if(event.key==='Enter') playSan()" />
@@ -599,40 +623,20 @@
     const STORAGE_KEY = 'coach_overlay_cfg_v2';
 
     const DEFAULT_CFG = {
-      hue: 210,
-      sat: 78,
-      light: 46,
-      accent: '#1976d2',
-      sqLight: '#d8c3a5',
-      sqDark: '#769656',
-      bgAlpha: 72,
-      controlsAlpha: 88,
-      blur: 12,
-      maiaMode: 'human',
-      elo: 1600,
-      temp: 5,
-      side: 'w',
-      depth: 6
+      hue: 210, sat: 78, light: 46, accent: '#1976d2',
+      sqLight: '#d8c3a5', sqDark: '#769656',
+      bgAlpha: 72, controlsAlpha: 88, blur: 12,
+      maiaMode: 'human', elo: 1600, temp: 5,
+      side: 'w', depth: 6
     };
 
     let cfg = { ...DEFAULT_CFG };
-    let engine = null;
-    let engineInitPromise = null;
-    let evalSeq = 0;
+    let engine = null, engineInitPromise = null, evalSeq = 0;
     const cache = new Map();
 
-    let liveGame = new Chess();
-    let flipped = false;
-    let selectedSq = null;
-    let legalTargets = new Set();
-    let lastMove = null;
-    let lastBadge = null;
-    let liveHistory = [];
-    let prevLiveScore = 0;
-    let currentBestUci = '';
-    let currentBestSan = '-';
-    let pendingPromo = null;
-    let lastFormattedPgn = '';
+    let liveGame = new Chess(), flipped = false, selectedSq = null, legalTargets = new Set();
+    let lastMove = null, lastBadge = null, liveHistory = [], prevLiveScore = 0;
+    let currentBestUci = '', currentBestSan = '-', pendingPromo = null, lastFormattedPgn = '';
 
     function todayPgnDate() {
       const d = new Date();
@@ -682,12 +686,8 @@
           raw = window.CoachBridge.loadConfigJson() || '';
         }
       } catch (_) {}
-      if (!raw) {
-        try { raw = localStorage.getItem(STORAGE_KEY) || ''; } catch (_) {}
-      }
-      if (raw) {
-        try { cfg = { ...DEFAULT_CFG, ...JSON.parse(raw) }; } catch (_) {}
-      }
+      if (!raw) { try { raw = localStorage.getItem(STORAGE_KEY) || ''; } catch (_) {} }
+      if (raw) { try { cfg = { ...DEFAULT_CFG, ...JSON.parse(raw) }; } catch (_) {} }
       syncInputsFromConfig();
       applyConfigVisuals();
     }
@@ -719,17 +719,11 @@
 
       const sideLabels = { w: 'Alumno: Blancas', b: 'Alumno: Negras', both: 'Ambos bandos' };
       document.querySelector('#btnSide span:first-child').textContent = sideLabels[cfg.side] || sideLabels.w;
-      document.querySelectorAll('#ddSide .dd-item').forEach(el => {
-        el.classList.toggle('active', el.dataset.val === cfg.side);
-      });
+      document.querySelectorAll('#ddSide .dd-item').forEach(el => el.classList.toggle('active', el.dataset.val === cfg.side));
 
-      const depthLabels = {
-        4: 'Rápido (d4)', 5: 'Normal (d5)', 6: 'Preciso (d6)', 8: 'Profundo (d8)', 10: 'Máx (d10)'
-      };
+      const depthLabels = { 4: 'Rápido (d4)', 5: 'Normal (d5)', 6: 'Preciso (d6)', 8: 'Profundo (d8)', 10: 'Máx (d10)' };
       document.querySelector('#btnDepth span:first-child').textContent = depthLabels[cfg.depth] || depthLabels[6];
-      document.querySelectorAll('#ddDepth .dd-item').forEach(el => {
-        el.classList.toggle('active', Number(el.dataset.val) === Number(cfg.depth));
-      });
+      document.querySelectorAll('#ddDepth .dd-item').forEach(el => el.classList.toggle('active', Number(el.dataset.val) === Number(cfg.depth)));
     }
 
     function applyConfigVisuals() {
@@ -738,6 +732,7 @@
       const ctrlRatio = (cfg.controlsAlpha / 100).toFixed(2);
       r.style.setProperty('--accent', cfg.accent);
       r.style.setProperty('--accent-soft', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.28)`);
+      r.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.72)`);
       r.style.setProperty('--glass-bg', `rgba(16, 19, 26, ${(cfg.bgAlpha / 100).toFixed(2)})`);
       r.style.setProperty('--glass-card', `rgba(28, 32, 42, ${ctrlRatio})`);
       r.style.setProperty('--ctrl-alpha', ctrlRatio);
@@ -747,12 +742,8 @@
 
       try {
         if (window.CoachBridge) {
-          if (typeof window.CoachBridge.setAccentColor === 'function') {
-            window.CoachBridge.setAccentColor(cfg.accent);
-          }
-          if (typeof window.CoachBridge.setOverlayOpacity === 'function') {
-            window.CoachBridge.setOverlayOpacity(cfg.bgAlpha, cfg.controlsAlpha, cfg.blur);
-          }
+          if (typeof window.CoachBridge.setAccentColor === 'function') window.CoachBridge.setAccentColor(cfg.accent);
+          if (typeof window.CoachBridge.setOverlayOpacity === 'function') window.CoachBridge.setOverlayOpacity(cfg.bgAlpha, cfg.controlsAlpha, cfg.blur);
         }
       } catch (_) {}
       renderPalette();
@@ -766,11 +757,7 @@
         b.type = 'button';
         b.className = 'swatch' + (hex.toLowerCase() === cfg.accent.toLowerCase() ? ' active' : '');
         b.style.background = hex;
-        b.onclick = () => {
-          cfg.accent = hex;
-          applyConfigVisuals();
-          persistConfig();
-        };
+        b.onclick = () => { cfg.accent = hex; applyConfigVisuals(); persistConfig(); };
         grid.appendChild(b);
       }
     }
@@ -780,125 +767,57 @@
       cfg.sat = Number(document.getElementById('rngSat').value);
       cfg.light = Number(document.getElementById('rngLight').value);
       cfg.accent = hslToHex(cfg.hue, cfg.sat, cfg.light);
-      syncInputsFromConfig();
-      applyConfigVisuals();
-      persistConfig();
+      syncInputsFromConfig(); applyConfigVisuals(); persistConfig();
     }
 
     function onBoardColorsChange() {
       cfg.sqLight = document.getElementById('colLight').value;
       cfg.sqDark = document.getElementById('colDark').value;
-      applyConfigVisuals();
-      persistConfig();
-      renderBoard();
+      applyConfigVisuals(); persistConfig(); renderBoard();
     }
 
     function onVisualChange() {
       cfg.bgAlpha = Number(document.getElementById('rngBgAlpha').value);
       cfg.controlsAlpha = Number(document.getElementById('rngCtrlAlpha').value);
       cfg.blur = Number(document.getElementById('rngBlur').value);
-      syncInputsFromConfig();
-      applyConfigVisuals();
-      persistConfig();
+      syncInputsFromConfig(); applyConfigVisuals(); persistConfig();
     }
 
-    function setMaiaMode(mode) {
-      cfg.maiaMode = mode;
-      syncInputsFromConfig();
-      persistConfig();
-      refreshLiveEval();
-    }
-
-    function onMaiaChange() {
-      cfg.elo = Number(document.getElementById('rngElo').value);
-      cfg.temp = Number(document.getElementById('rngTemp').value);
-      syncInputsFromConfig();
-      persistConfig();
-    }
+    function setMaiaMode(mode) { cfg.maiaMode = mode; syncInputsFromConfig(); persistConfig(); refreshLiveEval(); }
+    function onMaiaChange() { cfg.elo = Number(document.getElementById('rngElo').value); cfg.temp = Number(document.getElementById('rngTemp').value); syncInputsFromConfig(); persistConfig(); }
 
     function resetConfig() {
       cfg = { ...DEFAULT_CFG };
-      syncInputsFromConfig();
-      applyConfigVisuals();
-      persistConfig();
-      renderBoard();
-      renderLiveLog();
+      syncInputsFromConfig(); applyConfigVisuals(); persistConfig(); renderBoard(); renderLiveLog();
     }
 
     function classifyMove(diff, isBest, isCapture, isCheck, ply, prevScore) {
-      const modeTol = cfg.maiaMode === 'machine'
-        ? 0
-        : cfg.maiaMode === 'aggressive'
-          ? 25
-          : Math.max(5, (2400 - cfg.elo) * 0.025);
+      const modeTol = cfg.maiaMode === 'machine' ? 0 : cfg.maiaMode === 'aggressive' ? 25 : Math.max(5, (2400 - cfg.elo) * 0.025);
       const adj = diff + modeTol;
-      if (ply <= 8 && adj > -40 && !isCapture && Math.abs(prevScore) < 120) {
-        return { sym: '📖', label: 'Libro', cls: 'sym-bk', kind: 'pro' };
-      }
-      if (adj <= -240) return { sym: '??', label: 'Grave', cls: 'sym-bl', kind: 'contra' };
-      if (prevScore >= 240 && (prevScore + diff) <= 75) {
-        return { sym: '✗', label: 'Oportunidad perdida', cls: 'sym-ms', kind: 'contra' };
-      }
-      if (adj <= -115) return { sym: '?', label: 'Error', cls: 'sym-mi', kind: 'contra' };
-      if (adj <= -45) return { sym: '?!', label: 'Imprecisión', cls: 'sym-in', kind: 'contra' };
-      if (adj >= 140 || (isBest && (isCapture || isCheck) && adj >= 65)) {
-        return { sym: '!!', label: 'Brillante', cls: 'sym-br', kind: 'pro' };
-      }
-      if (adj >= 55) return { sym: '!', label: 'Gran jugada', cls: 'sym-gr', kind: 'pro' };
-      if (isBest) return { sym: '★', label: 'Mejor', cls: 'sym-be', kind: 'pro' };
-      if (adj >= -18) return { sym: '●', label: 'Excelente', cls: 'sym-ex', kind: 'pro' };
-      return { sym: '✓', label: 'Buena', cls: 'sym-ok', kind: 'pro' };
+      if (ply <= 8 && adj > -40 && !isCapture && Math.abs(prevScore) < 120) return { sym: '📖', cls: 'sym-bk', kind: 'pro' };
+      if (adj <= -240) return { sym: '??', cls: 'sym-bl', kind: 'contra' };
+      if (prevScore >= 240 && (prevScore + diff) <= 75) return { sym: '✗', cls: 'sym-ms', kind: 'contra' };
+      if (adj <= -115) return { sym: '?', cls: 'sym-mi', kind: 'contra' };
+      if (adj <= -45) return { sym: '?!', cls: 'sym-in', kind: 'contra' };
+      if (adj >= 140 || (isBest && (isCapture || isCheck) && adj >= 65)) return { sym: '!!', cls: 'sym-br', kind: 'pro' };
+      if (adj >= 55) return { sym: '!', cls: 'sym-gr', kind: 'pro' };
+      if (isBest) return { sym: '★', cls: 'sym-be', kind: 'pro' };
+      if (adj >= -18) return { sym: '●', cls: 'sym-ex', kind: 'pro' };
+      return { sym: '✓', cls: 'sym-ok', kind: 'pro' };
     }
 
-    function toggleSettings() {
-      document.querySelectorAll('.dd.open').forEach(e => e.classList.remove('open'));
-      document.getElementById('settingsPopover').classList.toggle('open');
-    }
-
-    function toggleDd(id) {
-      document.getElementById('settingsPopover').classList.remove('open');
-      const el = document.getElementById(id);
-      const willOpen = !el.classList.contains('open');
-      document.querySelectorAll('.dd.open').forEach(e => e.classList.remove('open'));
-      if (willOpen) el.classList.add('open');
-    }
+    function toggleSettings() { document.querySelectorAll('.dd.open').forEach(e => e.classList.remove('open')); document.getElementById('settingsPopover').classList.toggle('open'); }
+    function toggleDd(id) { document.getElementById('settingsPopover').classList.remove('open'); const el = document.getElementById(id); const willOpen = !el.classList.contains('open'); document.querySelectorAll('.dd.open').forEach(e => e.classList.remove('open')); if (willOpen) el.classList.add('open'); }
 
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.dd')) {
-        document.querySelectorAll('.dd.open').forEach(el => el.classList.remove('open'));
-      }
-      if (!e.target.closest('#settingsPopover') && !e.target.closest('#btnSettings')) {
-        document.getElementById('settingsPopover').classList.remove('open');
-      }
+      if (!e.target.closest('.dd')) document.querySelectorAll('.dd.open').forEach(el => el.classList.remove('open'));
+      if (!e.target.closest('#settingsPopover') && !e.target.closest('#btnSettings')) document.getElementById('settingsPopover').classList.remove('open');
     });
 
-    function pickSide(val, label, el) {
-      cfg.side = val;
-      document.querySelector('#btnSide span:first-child').textContent = label;
-      document.querySelectorAll('#ddSide .dd-item').forEach(i => i.classList.remove('active'));
-      el.classList.add('active');
-      document.getElementById('ddSide').classList.remove('open');
-      persistConfig();
-      renderLiveLog();
-    }
+    function pickSide(val, label, el) { cfg.side = val; document.querySelector('#btnSide span:first-child').textContent = label; document.querySelectorAll('#ddSide .dd-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); document.getElementById('ddSide').classList.remove('open'); persistConfig(); renderLiveLog(); }
+    function pickDepth(val, label, el) { cfg.depth = val; document.querySelector('#btnDepth span:first-child').textContent = label; document.querySelectorAll('#ddDepth .dd-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); document.getElementById('ddDepth').classList.remove('open'); persistConfig(); refreshLiveEval(); }
 
-    function pickDepth(val, label, el) {
-      cfg.depth = val;
-      document.querySelector('#btnDepth span:first-child').textContent = label;
-      document.querySelectorAll('#ddDepth .dd-item').forEach(i => i.classList.remove('active'));
-      el.classList.add('active');
-      document.getElementById('ddDepth').classList.remove('open');
-      persistConfig();
-      refreshLiveEval();
-    }
-
-    function syncBoardAspect() {
-      const wrap = document.querySelector('.board-wrap');
-      if (!wrap) return;
-      const w = Math.round(wrap.getBoundingClientRect().width);
-      if (w > 0) wrap.style.height = w + 'px';
-    }
-
+    function syncBoardAspect() { const wrap = document.querySelector('.board-wrap'); if (!wrap) return; const w = Math.round(wrap.getBoundingClientRect().width); if (w > 0) wrap.style.height = w + 'px'; }
     function setTab(mode) {
       document.querySelectorAll('.dd.open').forEach(el => el.classList.remove('open'));
       document.getElementById('settingsPopover').classList.remove('open');
@@ -906,21 +825,31 @@
       document.getElementById('tPgn').classList.toggle('active', mode === 'pgn');
       document.getElementById('vLive').classList.toggle('active', mode === 'live');
       document.getElementById('vPgn').classList.toggle('active', mode === 'pgn');
-      if (mode === 'live') {
-        syncBoardAspect();
-        renderArrow();
-      }
+      if (mode === 'live') { syncBoardAspect(); renderArrow(); }
+    }
+
+    function getEndReason(game) {
+      if (!game.game_over()) return null;
+      if (game.in_checkmate()) return { title: 'Jaque mate', reason: game.turn() === 'w' ? 'Ganan Negras (0-1)' : 'Ganan Blancas (1-0)', result: game.turn() === 'w' ? '0-1' : '1-0' };
+      if (game.in_stalemate()) return { title: 'Tablas', reason: 'Ahogado (1/2-1/2)', result: '1/2-1/2' };
+      if (game.insufficient_material()) return { title: 'Tablas', reason: 'Material insuficiente — ej. solo reyes (1/2-1/2)', result: '1/2-1/2' };
+      if (game.in_threefold_repetition()) return { title: 'Tablas', reason: 'Triple repetición (1/2-1/2)', result: '1/2-1/2' };
+      if (game.in_draw()) return { title: 'Tablas', reason: 'Regla de 50 jugadas o tablas (1/2-1/2)', result: '1/2-1/2' };
+      return { title: 'Partida terminada', reason: 'Finalizada', result: '*' };
+    }
+
+    function syncEndOverlay() {
+      const box = document.getElementById('endOverlay');
+      const info = getEndReason(liveGame);
+      if (!info) { box.classList.remove('open'); return; }
+      document.getElementById('endTitle').textContent = info.title;
+      document.getElementById('endReason').textContent = info.reason;
+      box.classList.add('open');
     }
 
     function getGameOutcome(game) {
-      if (game.in_checkmate()) {
-        return { result: game.turn() === 'w' ? '0-1' : '1-0', termination: 'Jaque mate' };
-      }
-      if (game.in_stalemate()) return { result: '1/2-1/2', termination: 'Tablas por ahogado' };
-      if (game.insufficient_material()) return { result: '1/2-1/2', termination: 'Tablas por material insuficiente' };
-      if (game.in_threefold_repetition()) return { result: '1/2-1/2', termination: 'Tablas por triple repetición' };
-      if (game.in_draw()) return { result: '1/2-1/2', termination: 'Tablas' };
-      return { result: '*', termination: 'En curso' };
+      const info = getEndReason(game);
+      return info ? { result: info.result, termination: info.reason } : { result: '*', termination: 'En curso' };
     }
 
     function normalizeMoveToken(game, rawToken) {
@@ -928,15 +857,9 @@
       if (!tok || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok)) return null;
       tok = tok.replace(/[!?]+$/g, '');
       const promoLong = tok.match(/^([a-h][1-8])([a-h][1-8])([qrbnQRBN])$/);
-      if (promoLong) {
-        const mv = game.move({ from: promoLong[1], to: promoLong[2], promotion: promoLong[3].toLowerCase() });
-        if (mv) return mv;
-      }
+      if (promoLong) { const mv = game.move({ from: promoLong[1], to: promoLong[2], promotion: promoLong[3].toLowerCase() }); if (mv) return mv; }
       const promoNoEq = tok.match(/^([a-h]?x?[a-h][18])([QRBN])([+#]?)$/);
-      if (promoNoEq) {
-        const mv = game.move(`${promoNoEq[1]}=${promoNoEq[2]}${promoNoEq[3]}`, { sloppy: true });
-        if (mv) return mv;
-      }
+      if (promoNoEq) { const mv = game.move(`${promoNoEq[1]}=${promoNoEq[2]}${promoNoEq[3]}`, { sloppy: true }); if (mv) return mv; }
       return game.move(tok, { sloppy: true });
     }
 
@@ -951,31 +874,19 @@
 
     function parsePgnFlexible(pgnText) {
       const headers = extractHeaders(pgnText);
-      const body = pgnText
-        .replace(/\[[^\]]*\]/g, ' ')
-        .replace(/\{[^}]*\}/g, ' ')
-        .replace(/;[^\n]*/g, ' ')
-        .replace(/\d+\.(\.\.)?/g, ' ')
-        .trim();
+      const body = pgnText.replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ').replace(/\d+\.(\.\.)?/g, ' ').trim();
       const tokens = body.split(/\s+/).filter(Boolean);
       const game = new Chess();
       const moves = [];
       for (const tok of tokens) {
-        if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok)) {
-          headers.Result = tok;
-          break;
-        }
+        if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok)) { headers.Result = tok; break; }
         const mv = normalizeMoveToken(game, tok);
         if (!mv) return { ok: false, error: 'Jugada no reconocida: ' + tok, headers, moves };
         moves.push(mv);
       }
       if (!moves.length) return { ok: false, error: 'PGN sin jugadas válidas.', headers, moves };
       const outcome = getGameOutcome(game);
-      if (outcome.result !== '*') {
-        headers.Result = outcome.result;
-        headers.Termination = outcome.termination;
-      } else if (headers.Result === '1/2-1/2') headers.Termination = 'Tablas';
-      else if (headers.Result === '1-0' || headers.Result === '0-1') headers.Termination = 'Partida finalizada';
+      if (outcome.result !== '*') { headers.Result = outcome.result; headers.Termination = outcome.termination; }
       return { ok: true, headers, moves, game };
     }
 
@@ -992,8 +903,7 @@
       let line = '';
       for (const chunk of moveChunks) {
         const candidate = line ? `${line} ${chunk}` : chunk;
-        if (candidate.length > 78 && line) { wrapped.push(line); line = chunk; }
-        else line = candidate;
+        if (candidate.length > 78 && line) { wrapped.push(line); line = chunk; } else line = candidate;
       }
       if (line) wrapped.push(line);
       if (wrapped.length) wrapped[wrapped.length - 1] = `${wrapped[wrapped.length - 1]} ${h.Result}`;
@@ -1012,34 +922,24 @@
       const { from, to } = pendingPromo;
       pendingPromo = null;
       const mv = liveGame.move({ from, to, promotion: piece });
-      selectedSq = null;
-      legalTargets = new Set();
-      if (mv) await afterLiveMove(mv);
-      else renderBoard();
+      selectedSq = null; legalTargets = new Set();
+      if (mv) await afterLiveMove(mv); else renderBoard();
     }
 
     async function onSquareClick(sq) {
+      if (liveGame.game_over()) { syncEndOverlay(); return; }
       if (selectedSq && legalTargets.has(sq)) {
         const from = selectedSq;
-        if (isPromotionMove(from, sq)) {
-          pendingPromo = { from, to: sq };
-          document.getElementById('promoModal').classList.add('open');
-          return;
-        }
+        if (isPromotionMove(from, sq)) { pendingPromo = { from, to: sq }; document.getElementById('promoModal').classList.add('open'); return; }
         const move = liveGame.move({ from, to: sq, promotion: 'q' });
-        selectedSq = null;
-        legalTargets = new Set();
+        selectedSq = null; legalTargets = new Set();
         if (move) { await afterLiveMove(move); return; }
       }
       const p = liveGame.get(sq);
       if (p && p.color === liveGame.turn()) {
         const ms = liveGame.moves({ square: sq, verbose: true });
-        selectedSq = ms.length ? sq : null;
-        legalTargets = new Set(ms.map(m => m.to));
-      } else {
-        selectedSq = null;
-        legalTargets = new Set();
-      }
+        selectedSq = ms.length ? sq : null; legalTargets = new Set(ms.map(m => m.to));
+      } else { selectedSq = null; legalTargets = new Set(); }
       renderBoard();
     }
 
@@ -1053,8 +953,7 @@
     }
 
     function sqToCenter(sq) {
-      const f = FILES.indexOf(sq[0]);
-      const r = parseInt(sq[1], 10) - 1;
+      const f = FILES.indexOf(sq[0]), r = parseInt(sq[1], 10) - 1;
       return { x: (flipped ? 7 - f : f) * 100 + 50, y: (flipped ? r : 7 - r) * 100 + 50 };
     }
 
@@ -1065,24 +964,15 @@
 
     function renderArrow() {
       syncBoardAspect();
-      const shaft = document.getElementById('bestArrowShaft');
-      const head = document.getElementById('bestArrowHead');
+      const shaft = document.getElementById('bestArrowShaft'), head = document.getElementById('bestArrowHead');
       const p = parseLegalUci(liveGame.fen(), currentBestUci);
       if (!p) { hideArrow(); return; }
-      const a = sqToCenter(p.from);
-      const b = sqToCenter(p.to);
-      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+      const a = sqToCenter(p.from), b = sqToCenter(p.to), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
       if (len < 1) { hideArrow(); return; }
-      const ux = dx / len, uy = dy / len, px = -uy, py = ux;
-      const hl = Math.min(24, len * 0.28), hw = Math.min(11, hl * 0.48);
+      const ux = dx / len, uy = dy / len, px = -uy, py = ux, hl = Math.min(24, len * 0.28), hw = Math.min(11, hl * 0.48);
       const bx = b.x - ux * hl, by = b.y - uy * hl;
-      shaft.setAttribute('x1', a.x.toFixed(1));
-      shaft.setAttribute('y1', a.y.toFixed(1));
-      shaft.setAttribute('x2', bx.toFixed(1));
-      shaft.setAttribute('y2', by.toFixed(1));
-      shaft.removeAttribute('display');
-      head.setAttribute('points', `${b.x.toFixed(1)},${b.y.toFixed(1)} ${(bx + px * hw).toFixed(1)},${(by + py * hw).toFixed(1)} ${(bx - px * hw).toFixed(1)},${(by - py * hw).toFixed(1)}`);
-      head.removeAttribute('display');
+      shaft.setAttribute('x1', a.x.toFixed(1)); shaft.setAttribute('y1', a.y.toFixed(1)); shaft.setAttribute('x2', bx.toFixed(1)); shaft.setAttribute('y2', by.toFixed(1)); shaft.removeAttribute('display');
+      head.setAttribute('points', `${b.x.toFixed(1)},${b.y.toFixed(1)} ${(bx + px * hw).toFixed(1)},${(by + py * hw).toFixed(1)} ${(bx - px * hw).toFixed(1)},${(by - py * hw).toFixed(1)}`); head.removeAttribute('display');
     }
 
     async function getEngine() {
@@ -1090,73 +980,78 @@
       if (engineInitPromise) return engineInitPromise;
       engineInitPromise = (async () => {
         const res = await fetch('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');
-        const url = URL.createObjectURL(new Blob([await res.text()], { type: 'application/javascript' }));
-        const sf = new Worker(url);
-        await new Promise(r => {
-          const fn = e => { if (String(e.data || '').trim() === 'uciok') { sf.removeEventListener('message', fn); r(); } };
-          sf.addEventListener('message', fn);
-          sf.postMessage('uci');
-        });
-        engine = sf;
-        return sf;
+        const sf = new Worker(URL.createObjectURL(new Blob([await res.text()], { type: 'application/javascript' })));
+        await new Promise(r => { const fn = e => { if (String(e.data || '').trim() === 'uciok') { sf.removeEventListener('message', fn); r(); } }; sf.addEventListener('message', fn); sf.postMessage('uci'); });
+        engine = sf; return sf;
       })().finally(() => { engineInitPromise = null; });
       return engineInitPromise;
     }
 
+    function applyMaiaStrength(sf) {
+      if (cfg.maiaMode === 'machine') {
+        sf.postMessage('setoption name UCI_LimitStrength value false');
+        sf.postMessage('setoption name Skill Level value 20');
+        return;
+      }
+      const elo = Math.max(800, Math.min(2600, Number(cfg.elo) || 1600));
+      const skill = cfg.maiaMode === 'aggressive'
+        ? Math.min(20, Math.max(8, Math.round((elo - 700) / 90)))
+        : Math.min(20, Math.max(0, Math.round((elo - 800) / 95)));
+      sf.postMessage('setoption name UCI_LimitStrength value true');
+      sf.postMessage(`setoption name UCI_Elo value ${elo}`);
+      sf.postMessage(`setoption name Skill Level value ${skill}`);
+    }
+
     function evalFen(sf, fen, depth) {
-      const k = fen + '|' + depth;
+      const strengthKey = cfg.maiaMode === 'machine' ? 'm20' : `${cfg.maiaMode}:${cfg.elo}:${cfg.temp}`;
+      const k = `${fen}|${depth}|${strengthKey}`;
       if (cache.has(k)) return Promise.resolve(cache.get(k));
       const req = ++evalSeq;
-      const movetime = depth >= 10 ? 2400 : depth >= 8 ? 1600 : depth >= 6 ? 900 : depth >= 5 ? 550 : 350;
+      const effectiveDepth = cfg.maiaMode === 'human' ? Math.min(depth, Math.max(2, Math.round((cfg.elo - 600) / 250))) : depth;
+      const movetime = effectiveDepth >= 10 ? 2200 : effectiveDepth >= 8 ? 1400 : effectiveDepth >= 6 ? 850 : 450;
       return new Promise(resolve => {
         let score = 0, best = '', done = false;
         const finish = () => {
           if (done) return;
-          done = true;
-          clearTimeout(t);
-          sf.removeEventListener('message', onMsg);
-          const finalBest = parseLegalUci(fen, best) ? best.trim().toLowerCase() : '';
-          const v = { score, best: finalBest };
-          if (finalBest) cache.set(k, v);
+          done = true; clearTimeout(t); sf.removeEventListener('message', onMsg);
+          const tmp = new Chess(fen);
+          const legals = tmp.moves({ verbose: true });
+          let chosen = parseLegalUci(fen, best) ? best.trim().toLowerCase() : '';
+          if (cfg.maiaMode === 'human' && cfg.elo <= 1300 && legals.length > 1 && Math.random() < (1400 - cfg.elo) / 1400 * 0.45) {
+            const pick = legals[Math.floor(Math.random() * legals.length)];
+            chosen = `${pick.from}${pick.to}${pick.promotion || ''}`;
+          }
+          const v = { score, best: chosen };
+          if (chosen) cache.set(k, v);
           resolve(v);
         };
         const t = setTimeout(() => { try { sf.postMessage('stop'); } catch (_) {} finish(); }, movetime + 1800);
         const onMsg = e => {
           if (req !== evalSeq || done) return;
           const s = String(e.data || '').trim();
-          if (s.includes('score cp ')) {
-            const v = parseInt(s.split('score cp ')[1], 10);
-            if (!Number.isNaN(v)) score = v;
-          }
-          if (s.includes('score mate ')) {
-            const m = parseInt(s.split('score mate ')[1], 10);
-            if (!Number.isNaN(m)) score = m > 0 ? 9000 : -9000;
-          }
-          if (s.startsWith('bestmove')) {
-            best = (s.split(/\s+/)[1] || '').trim();
-            finish();
-          }
+          if (s.includes('score cp ')) { const v = parseInt(s.split('score cp ')[1], 10); if (!Number.isNaN(v)) score = v; }
+          if (s.includes('score mate ')) { const m = parseInt(s.split('score mate ')[1], 10); if (!Number.isNaN(m)) score = m > 0 ? 9000 : -9000; }
+          if (s.startsWith('bestmove')) { best = (s.split(/\s+/)[1] || '').trim(); finish(); }
         };
         sf.addEventListener('message', onMsg);
         sf.postMessage('stop');
+        applyMaiaStrength(sf);
         sf.postMessage('position fen ' + fen);
-        sf.postMessage('go depth ' + depth + ' movetime ' + movetime);
+        sf.postMessage('go depth ' + effectiveDepth + ' movetime ' + movetime);
       });
     }
 
     async function refreshLiveEval() {
+      if (liveGame.game_over()) { currentBestUci = ''; currentBestSan = '-'; hideArrow(); syncEndOverlay(); return; }
       const fen = liveGame.fen();
-      currentBestUci = '';
-      currentBestSan = '-';
-      hideArrow();
+      currentBestUci = ''; currentBestSan = '-'; hideArrow();
       try {
         const res = await evalFen(await getEngine(), fen, cfg.depth || 6);
         if (liveGame.fen() !== fen) return;
         currentBestUci = res.best || '';
         const p = parseLegalUci(fen, currentBestUci);
         currentBestSan = p ? p.san : '-';
-        renderArrow();
-        renderLiveLog();
+        renderArrow(); renderLiveLog();
       } catch (_) {}
     }
 
@@ -1167,45 +1062,42 @@
       const fenAfter = liveGame.fen();
       lastMove = { from: move.from, to: move.to };
       lastBadge = { sq: move.to, sym: '…', cls: 'sym-ok' };
-      currentBestUci = '';
-      currentBestSan = '-';
+      currentBestUci = ''; currentBestSan = '-';
       renderBoard();
+
+      const outcome = getGameOutcome(liveGame);
+      liveHeaders.Result = outcome.result;
+      liveHeaders.Termination = outcome.termination;
+
+      if (liveGame.game_over()) {
+        liveHistory.push({ color: move.color, kind: 'pro', html: `<span class="sym sym-be">★</span>${pgnNotation} · ${outcome.termination}` });
+        document.getElementById('liveEstado').textContent = `${pgnNotation} · ${outcome.termination}`;
+        renderBoard(); renderLiveLog(); syncEndOverlay();
+        return;
+      }
 
       const status = document.getElementById('liveEstado');
       status.textContent = `${pgnNotation} · analizando...`;
-
       let curr = { score: 0, best: '' };
-      try { curr = await evalFen(await getEngine(), fenAfter, cfg.depth || 6); }
-      catch (_) { status.textContent = `${pgnNotation} · sin motor`; }
+      try { curr = await evalFen(await getEngine(), fenAfter, cfg.depth || 6); } catch (_) {}
       if (liveGame.fen() !== fenAfter) return;
 
       const diff = (-curr.score) - prevLiveScore;
       const isBest = prevBestUci && prevBestUci.slice(0, 4) === (move.from + move.to);
       const badge = classifyMove(diff, isBest, Boolean(move.captured), move.san.includes('+'), liveHistory.length + 1, prevLiveScore);
       lastBadge = { sq: move.to, sym: badge.sym, cls: badge.cls };
-
       const sign = diff >= 0 ? '+' : '';
       const extra = badge.kind === 'contra' && prevBestSan !== '-' ? ` · Mejor: ${prevBestSan}` : '';
-      liveHistory.push({
-        color: move.color,
-        kind: badge.kind,
-        html: `<span class="sym ${badge.cls}">${badge.sym}</span>${pgnNotation} (${sign}${(diff / 100).toFixed(1)})${extra}`
-      });
-
+      liveHistory.push({ color: move.color, kind: badge.kind, html: `<span class="sym ${badge.cls}">${badge.sym}</span>${pgnNotation} (${sign}${(diff / 100).toFixed(1)})${extra}` });
       prevLiveScore = curr.score;
       currentBestUci = curr.best || '';
       const p = parseLegalUci(fenAfter, currentBestUci);
       currentBestSan = p ? p.san : '-';
 
-      const outcome = getGameOutcome(liveGame);
-      liveHeaders.Result = outcome.result;
-      liveHeaders.Termination = outcome.termination;
-
       const whiteCp = move.color === 'w' ? curr.score : -curr.score;
       document.getElementById('evalBar').style.width = (50 + Math.max(-600, Math.min(600, whiteCp)) / 600 * 45).toFixed(1) + '%';
-      status.textContent = `${pgnNotation} ${badge.sym} · Maia ${cfg.maiaMode} · ${(whiteCp / 100).toFixed(1)} · ${outcome.termination}`;
-      renderBoard();
-      renderLiveLog();
+      status.textContent = `${pgnNotation} ${badge.sym} · Maia ${cfg.maiaMode} (${cfg.elo}) · ${(whiteCp / 100).toFixed(1)}`;
+      renderBoard(); renderLiveLog(); syncEndOverlay();
     }
 
     function renderBoard() {
@@ -1216,50 +1108,38 @@
       const files = flipped ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
       for (const r of ranks) {
         for (const f of files) {
-          const sq = FILES[f] + (r + 1);
-          const piece = liveGame.get(sq);
-          const d = document.createElement('div');
+          const sq = FILES[f] + (r + 1), piece = liveGame.get(sq), d = document.createElement('div');
           d.className = 'sq ' + ((r + f) % 2 === 1 ? 'light' : 'dark');
           if (selectedSq === sq) d.classList.add('sel');
           if (legalTargets.has(sq)) d.classList.add('target');
           if (lastMove && (lastMove.from === sq || lastMove.to === sq)) d.classList.add('last');
           if (piece) d.textContent = GLYPHS[piece.color + piece.type] || '';
-          if (lastBadge && lastBadge.sq === sq) {
-            const b = document.createElement('span');
-            b.className = `sq-badge ${lastBadge.cls}`;
-            b.textContent = lastBadge.sym;
-            d.appendChild(b);
-          }
+          if (lastBadge && lastBadge.sq === sq) { const b = document.createElement('span'); b.className = `sq-badge ${lastBadge.cls}`; b.textContent = lastBadge.sym; d.appendChild(b); }
           d.onclick = () => onSquareClick(sq);
           el.appendChild(d);
         }
       }
       renderArrow();
+      syncEndOverlay();
     }
 
     function renderLiveLog() {
       const f = liveHistory.filter(h => cfg.side === 'both' || h.color === cfg.side);
-      const pros = f.filter(h => h.kind === 'pro').slice(-6).reverse();
-      const contras = f.filter(h => h.kind === 'contra').slice(-6).reverse();
+      const pros = f.filter(h => h.kind === 'pro').slice(-6).reverse(), contras = f.filter(h => h.kind === 'contra').slice(-6).reverse();
       const turnNum = Math.floor(liveGame.history().length / 2) + 1;
       const turnPrefix = liveGame.turn() === 'w' ? `${turnNum}.` : `${turnNum}...`;
-      document.getElementById('liveSugerida').innerHTML = `<b>Continuación (${cfg.maiaMode}):</b> ${currentBestSan !== '-' ? `${turnPrefix} ${currentBestSan}` : '-'}`;
+      document.getElementById('liveSugerida').innerHTML = `<b>Continuación (${cfg.maiaMode} · ${cfg.elo}):</b> ${currentBestSan !== '-' ? `${turnPrefix} ${currentBestSan}` : '-'}`;
       document.getElementById('livePros').innerHTML = `<b>Buenas / Pros (${pros.length})</b><ul>${pros.map(x => `<li>${x.html}</li>`).join('') || '<li>-</li>'}</ul>`;
       document.getElementById('liveContras').innerHTML = `<b>Errores / Contras (${contras.length})</b><ul>${contras.map(x => `<li>${x.html}</li>`).join('') || '<li>-</li>'}</ul>`;
     }
 
     async function playSan() {
-      const inp = document.getElementById('sanInput');
-      const raw = inp.value.trim();
+      if (liveGame.game_over()) { syncEndOverlay(); return; }
+      const inp = document.getElementById('sanInput'), raw = inp.value.trim();
       if (!raw) return;
       const mv = normalizeMoveToken(liveGame, raw);
-      if (!mv) {
-        document.getElementById('liveEstado').textContent = 'PGN/SAN/UCI inválido: ' + raw;
-        return;
-      }
-      selectedSq = null;
-      legalTargets = new Set();
-      inp.value = '';
+      if (!mv) { document.getElementById('liveEstado').textContent = 'PGN/SAN/UCI inválido: ' + raw; return; }
+      selectedSq = null; legalTargets = new Set(); inp.value = '';
       await afterLiveMove(mv);
     }
 
@@ -1267,142 +1147,60 @@
       if (!liveGame.undo()) return;
       liveHistory.pop();
       const outcome = getGameOutcome(liveGame);
-      liveHeaders.Result = outcome.result;
-      liveHeaders.Termination = outcome.termination;
-      lastMove = null;
-      lastBadge = null;
-      selectedSq = null;
-      legalTargets = new Set();
-      currentBestUci = '';
-      currentBestSan = '-';
-      renderBoard();
-      renderLiveLog();
-      refreshLiveEval();
+      liveHeaders.Result = outcome.result; liveHeaders.Termination = outcome.termination;
+      lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); currentBestUci = ''; currentBestSan = '-';
+      renderBoard(); renderLiveLog(); refreshLiveEval();
     }
 
     function flipBoard() { flipped = !flipped; renderBoard(); }
 
     function resetLive() {
-      evalSeq++;
-      liveGame = new Chess();
-      liveHistory = [];
-      liveHeaders = defaultHeaders();
-      lastMove = null;
-      lastBadge = null;
-      selectedSq = null;
-      legalTargets = new Set();
-      prevLiveScore = 0;
-      currentBestUci = '';
-      currentBestSan = '-';
+      evalSeq++; liveGame = new Chess(); liveHistory = []; liveHeaders = defaultHeaders();
+      lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); prevLiveScore = 0; currentBestUci = ''; currentBestSan = '-';
       document.getElementById('evalBar').style.width = '50%';
-      renderBoard();
-      renderLiveLog();
+      renderBoard(); renderLiveLog();
       document.getElementById('liveEstado').textContent = 'Listo para clase en vivo.';
     }
 
-    function copyLivePgn() {
-      const outcome = getGameOutcome(liveGame);
-      liveHeaders.Result = outcome.result;
-      liveHeaders.Termination = outcome.termination;
-      const formatted = formatPgn(liveHeaders, liveGame.history(), liveHeaders.Result);
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(formatted).catch(() => {});
-      document.getElementById('liveEstado').textContent = liveGame.history().length ? 'PGN anotado copiado.' : 'Sin jugadas.';
-    }
-
-    function sendLiveToPgn() {
-      const outcome = getGameOutcome(liveGame);
-      liveHeaders.Result = outcome.result;
-      liveHeaders.Termination = outcome.termination;
-      document.getElementById('pgn').value = formatPgn(liveHeaders, liveGame.history(), liveHeaders.Result);
-      setTab('pgn');
-    }
-
-    async function pastePgn() {
-      try {
-        const t = await navigator.clipboard.readText();
-        if (t) document.getElementById('pgn').value = t;
-      } catch (_) {
-        document.getElementById('estado').textContent = 'Mantén pulsado para pegar.';
-      }
-    }
-
-    function clearPgn() {
-      document.getElementById('pgn').value = '';
-      document.getElementById('out').innerHTML = '';
-      lastFormattedPgn = '';
-      document.getElementById('estado').textContent = 'Limpio.';
-    }
-
-    function copyFormattedPgn() {
-      if (!lastFormattedPgn) {
-        const parsed = parsePgnFlexible(document.getElementById('pgn').value.trim());
-        if (!parsed.ok) { document.getElementById('estado').textContent = parsed.error; return; }
-        lastFormattedPgn = formatPgn(parsed.headers, parsed.moves.map(m => m.san), parsed.headers.Result);
-      }
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(lastFormattedPgn).catch(() => {});
-      document.getElementById('estado').textContent = 'PGN anotado copiado.';
-    }
+    function copyLivePgn() { const outcome = getGameOutcome(liveGame); const formatted = formatPgn({ ...liveHeaders, Result: outcome.result, Termination: outcome.termination }, liveGame.history(), outcome.result); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(formatted).catch(() => {}); document.getElementById('liveEstado').textContent = liveGame.history().length ? 'PGN anotado copiado.' : 'Sin jugadas.'; }
+    function sendLiveToPgn() { const outcome = getGameOutcome(liveGame); document.getElementById('pgn').value = formatPgn({ ...liveHeaders, Result: outcome.result, Termination: outcome.termination }, liveGame.history(), outcome.result); setTab('pgn'); }
+    async function pastePgn() { try { const t = await navigator.clipboard.readText(); if (t) document.getElementById('pgn').value = t; } catch (_) {} }
+    function clearPgn() { document.getElementById('pgn').value = ''; document.getElementById('out').innerHTML = ''; lastFormattedPgn = ''; document.getElementById('estado').textContent = 'Limpio.'; }
+    function copyFormattedPgn() { if (!lastFormattedPgn) { const p = parsePgnFlexible(document.getElementById('pgn').value.trim()); if (!p.ok) return; lastFormattedPgn = formatPgn(p.headers, p.moves.map(m => m.san), p.headers.Result); } if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(lastFormattedPgn).catch(() => {}); document.getElementById('estado').textContent = 'PGN anotado copiado.'; }
 
     async function runPgn() {
-      const rawPgn = document.getElementById('pgn').value.trim();
-      const depth = cfg.depth || 6;
-      const sideFilter = cfg.side;
-      const estado = document.getElementById('estado');
-      const out = document.getElementById('out');
-      const btn = document.getElementById('go');
+      const rawPgn = document.getElementById('pgn').value.trim(), depth = cfg.depth || 6, sideFilter = cfg.side;
+      const estado = document.getElementById('estado'), out = document.getElementById('out'), btn = document.getElementById('go');
       out.innerHTML = '';
-
       const parsed = parsePgnFlexible(rawPgn);
       if (!parsed.ok) { estado.textContent = parsed.error; return; }
       const { headers, moves } = parsed;
       lastFormattedPgn = formatPgn(headers, moves.map(m => m.san), headers.Result);
-
-      btn.disabled = true;
-      estado.textContent = 'Cargando motor...';
-      let sf;
-      try { sf = await getEngine(); }
-      catch (_) { estado.textContent = 'Error cargando motor.'; btn.disabled = false; return; }
-
-      const board = new Chess();
-      const pros = [], contras = [];
+      btn.disabled = true; estado.textContent = 'Cargando motor...';
+      let sf; try { sf = await getEngine(); } catch (_) { estado.textContent = 'Error cargando motor.'; btn.disabled = false; return; }
+      const board = new Chess(), pros = [], contras = [];
       let prev = await evalFen(sf, board.fen(), depth);
-
       for (let i = 0; i < moves.length; i++) {
-        const m = moves[i];
-        const fenBefore = board.fen();
-        board.move(m);
+        const m = moves[i], fenBefore = board.fen(); board.move(m);
         estado.textContent = `${i + 1}/${moves.length} (d${depth})`;
         const include = sideFilter === 'both' || m.color === sideFilter;
-        const n = Math.floor(i / 2) + 1;
-        const pgnMove = m.color === 'w' ? `${n}. ${m.san}` : `${n}... ${m.san}`;
-
-        if (board.in_checkmate()) {
-          if (include) pros.push(`<span class="sym sym-br">!!</span>${pgnMove} (Jaque mate)`);
-          prev = { score: m.color === 'w' ? 9000 : -9000, best: '' };
-          continue;
-        }
+        const n = Math.floor(i / 2) + 1, pgnMove = m.color === 'w' ? `${n}. ${m.san}` : `${n}... ${m.san}`;
+        if (board.in_checkmate()) { if (include) pros.push(`<span class="sym sym-br">!!</span>${pgnMove} (Jaque mate)`); prev = { score: m.color === 'w' ? 9000 : -9000, best: '' }; continue; }
         const curr = await evalFen(sf, board.fen(), depth);
         const diff = (-curr.score) - prev.score;
         const isBest = prev.best && prev.best.slice(0, 4) === (m.from + m.to);
         const badge = classifyMove(diff, isBest, Boolean(m.captured), m.san.includes('+'), i + 1, prev.score);
         const bestParsed = parseLegalUci(fenBefore, prev.best);
         const bestSan = bestParsed ? bestParsed.san : '-';
-
         if (include) {
           const sign = diff >= 0 ? '+' : '';
-          if (badge.kind === 'contra') {
-            contras.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${sign}${(diff / 100).toFixed(1)}) · Mejor: ${bestSan}`);
-          } else {
-            pros.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${sign}${(diff / 100).toFixed(1)})`);
-          }
+          if (badge.kind === 'contra') contras.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${sign}${(diff / 100).toFixed(1)}) · Mejor: ${bestSan}`);
+          else pros.push(`<span class="sym ${badge.cls}">${badge.sym}</span>${pgnMove} (${sign}${(diff / 100).toFixed(1)})`);
         }
         prev = curr;
       }
-
-      btn.disabled = false;
-      estado.textContent = 'Listo.';
-      out.innerHTML =
-        `<div class="box pgn-meta">${headers.Date} · ${headers.Result} (${headers.Termination})</div>` +
+      btn.disabled = false; estado.textContent = 'Listo.';
+      out.innerHTML = `<div class="box pgn-meta">${headers.Date} · ${headers.Result} (${headers.Termination})</div>` +
         `<div class="box pro"><b>Buenas / Pros (${pros.length})</b><ul>${pros.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>` +
         `<div class="box contra"><b>Errores / Contras (${contras.length})</b><ul>${contras.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>` +
         `<div class="box pgn-meta">${lastFormattedPgn}</div>`;

@@ -27,15 +27,17 @@ object StockfishCatalog {
     val variants: Map<String, EngineVariantSpec> = mapOf(
         "lite" to EngineVariantSpec(
             id = "lite",
-            jsName = "stockfish-19-lite.js",
-            wasmName = "stockfish-19-lite.wasm",
+            jsName = "stockfish-19-lite-single.js",
+            wasmName = "stockfish-19-lite-single.wasm",
             jsUrls = listOf(
+                "$RELEASE_BASE/stockfish-19-lite-single.js",
                 "$RELEASE_BASE/stockfish-19-lite.js",
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.js"
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite-single.js"
             ),
             wasmUrls = listOf(
+                "$RELEASE_BASE/stockfish-19-lite-single.wasm",
                 "$RELEASE_BASE/stockfish-19-lite.wasm",
-                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.wasm"
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite-single.wasm"
             )
         ),
         "single" to EngineVariantSpec(

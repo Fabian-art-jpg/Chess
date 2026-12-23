@@ -12,13 +12,23 @@
     .tab.active { background: #1976d2; color: #fff; border-color: #1976d2; }
     .view { display: none; }
     .view.active { display: block; }
-    .row2 { display: flex; gap: 6px; margin-bottom: 6px; }
+    .row2 { display: flex; gap: 6px; margin-bottom: 6px; position: relative; }
     .row2 > * { flex: 1; min-width: 0; }
-    select, input, textarea, button { width: 100%; padding: 8px; border-radius: 6px; font-size: 12.5px; border: 1px solid #333; background: #1c1c1c; color: #fff; }
+    input, textarea, button { width: 100%; padding: 8px; border-radius: 6px; font-size: 12.5px; border: 1px solid #333; background: #1c1c1c; color: #fff; }
     button { background: #1976d2; border: 0; font-weight: 700; }
     button.sec { background: #2a2a2a; border: 1px solid #444; }
     button:disabled { background: #444; }
-    textarea { height: 78px; font-family: monospace; font-size: 12px; }
+    textarea { height: 92px; font-family: monospace; font-size: 11.5px; }
+
+    /* Desplegables propios para evitar el bug del popup nativo en Overlay WebView */
+    .dd { position: relative; }
+    .dd-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 600; border: 1px solid #444; background: #1c1c1c; color: #fff; text-align: left; }
+    .dd-menu { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50; background: #202020; border: 1px solid #555; border-radius: 6px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.65); }
+    .dd.open .dd-menu { display: block; }
+    .dd-item { padding: 9px 10px; font-size: 12.5px; color: #eee; border-bottom: 1px solid #2e2e2e; cursor: pointer; }
+    .dd-item:last-child { border-bottom: 0; }
+    .dd-item.active { background: #1976d2; color: #fff; font-weight: 700; }
+
     .bar-wrap { height: 12px; background: #2a2a2a; border-radius: 99px; overflow: hidden; margin: 6px 0; border: 1px solid #3a3a3a; }
     .bar-fill { height: 100%; width: 50%; background: #e0e0e0; transition: width 0.25s ease; }
     .board-wrap { position: relative; width: min(100%, 340px); aspect-ratio: 1 / 1; margin: 0 auto; flex-shrink: 0; }
@@ -34,6 +44,7 @@
     .pro { border-left: 3px solid #4caf50; }
     .contra { border-left: 3px solid #f44336; }
     .live-note { border-left: 3px solid #64b5f6; }
+    .pgn-meta { border-left: 3px solid #ffb300; white-space: pre-wrap; font-family: monospace; font-size: 11px; }
     ul { margin: 4px 0 0; padding-left: 16px; }
     #estado, #liveEstado { margin-top: 6px; font-size: 11.5px; color: #aaa; }
   </style>
@@ -45,17 +56,28 @@
   </div>
 
   <div class="row2">
-    <select id="studentSide" onchange="renderLiveLog()">
-      <option value="w" selected>Alumno: Blancas</option>
-      <option value="b">Alumno: Negras</option>
-      <option value="both">Ambos bandos</option>
-    </select>
-    <select id="depth" onchange="refreshLiveEval()">
-      <option value="4" selected>Rápido (d4)</option>
-      <option value="5">Normal (d5)</option>
-      <option value="6">Preciso (d6)</option>
-      <option value="8">Profundo (d8)</option>
-    </select>
+    <div id="ddSide" class="dd">
+      <button id="btnSide" class="dd-btn" type="button" onclick="toggleDd('ddSide')">
+        <span>Alumno: Blancas</span><span>▾</span>
+      </button>
+      <div class="dd-menu">
+        <div class="dd-item active" data-val="w" onclick="pickSide('w', 'Alumno: Blancas', this)">Alumno: Blancas</div>
+        <div class="dd-item" data-val="b" onclick="pickSide('b', 'Alumno: Negras', this)">Alumno: Negras</div>
+        <div class="dd-item" data-val="both" onclick="pickSide('both', 'Ambos bandos', this)">Ambos bandos</div>
+      </div>
+    </div>
+
+    <div id="ddDepth" class="dd">
+      <button id="btnDepth" class="dd-btn" type="button" onclick="toggleDd('ddDepth')">
+        <span>Rápido (d4)</span><span>▾</span>
+      </button>
+      <div class="dd-menu">
+        <div class="dd-item active" data-val="4" onclick="pickDepth(4, 'Rápido (d4)', this)">Rápido (d4)</div>
+        <div class="dd-item" data-val="5" onclick="pickDepth(5, 'Normal (d5)', this)">Normal (d5)</div>
+        <div class="dd-item" data-val="6" onclick="pickDepth(6, 'Preciso (d6)', this)">Preciso (d6)</div>
+        <div class="dd-item" data-val="8" onclick="pickDepth(8, 'Profundo (d8)', this)">Profundo (d8)</div>
+      </div>
+    </div>
   </div>
 
   <div id="vLive" class="view active">
@@ -68,7 +90,7 @@
       </svg>
     </div>
     <div class="row2" style="margin-top:8px;">
-      <input id="sanInput" type="text" placeholder="PGN/SAN (ej. e4, exd5, Cf3, O-O)" onkeydown="if(event.key==='Enter') playSan()" />
+      <input id="sanInput" type="text" placeholder="PGN/SAN (ej. e4, exd5, b7b8Q, O-O)" onkeydown="if(event.key==='Enter') playSan()" />
       <button type="button" style="max-width:86px;" onclick="playSan()">Mover</button>
     </div>
     <div class="row2">
@@ -87,12 +109,15 @@
   </div>
 
   <div id="vPgn" class="view">
-    <textarea id="pgn" placeholder="Pega aquí el PGN de Chess.com o Chess..."></textarea>
+    <textarea id="pgn" placeholder="Pega aquí el PGN de Checkmate Chess o Chess.com..."></textarea>
     <div class="row2" style="margin-top:8px;">
       <button class="sec" type="button" onclick="pastePgn()">Pegar</button>
       <button class="sec" type="button" onclick="clearPgn()">Limpiar</button>
     </div>
-    <button id="go" type="button" onclick="runPgn()">Analizar partida</button>
+    <div class="row2">
+      <button id="go" type="button" onclick="runPgn()">Analizar partida</button>
+      <button class="sec" type="button" onclick="copyFormattedPgn()">Copiar anotado</button>
+    </div>
     <div id="estado">Listo.</div>
     <div id="out"></div>
   </div>
@@ -109,6 +134,9 @@
     let engineInitPromise = null;
     let evalSeq = 0;
 
+    let studentSideVal = 'w';
+    let depthVal = 4;
+
     let liveGame = new Chess();
     let flipped = false;
     let selectedSq = null;
@@ -118,17 +146,60 @@
     let prevLiveScore = 0;
     let currentBestUci = '';
     let currentBestSan = '-';
+    let lastFormattedPgn = '';
+
+    let liveHeaders = {
+      Event: 'Game vs Computer',
+      Site: 'Checkmate Chess',
+      Date: new Date().toISOString().slice(0, 10).replace(/-/g, '.'),
+      Round: '1',
+      White: 'HyWhite',
+      Black: 'Máquina',
+      Result: '*',
+      WhiteElo: '2033',
+      BlackElo: '1000'
+    };
+
+    function toggleDd(id) {
+      const target = document.getElementById(id);
+      const willOpen = !target.classList.contains('open');
+      document.querySelectorAll('.dd.open').forEach((el) => el.classList.remove('open'));
+      if (willOpen) target.classList.add('open');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.dd')) {
+        document.querySelectorAll('.dd.open').forEach((el) => el.classList.remove('open'));
+      }
+    });
+
+    function pickSide(val, label, el) {
+      studentSideVal = val;
+      document.querySelector('#btnSide span:first-child').textContent = label;
+      document.querySelectorAll('#ddSide .dd-item').forEach((i) => i.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('ddSide').classList.remove('open');
+      renderLiveLog();
+    }
+
+    function pickDepth(val, label, el) {
+      depthVal = val;
+      document.querySelector('#btnDepth span:first-child').textContent = label;
+      document.querySelectorAll('#ddDepth .dd-item').forEach((i) => i.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('ddDepth').classList.remove('open');
+      refreshLiveEval();
+    }
 
     function syncBoardAspect() {
       const wrap = document.querySelector('.board-wrap');
       if (!wrap) return;
       const w = Math.round(wrap.getBoundingClientRect().width);
-      if (w > 0) {
-        wrap.style.height = w + 'px';
-      }
+      if (w > 0) wrap.style.height = w + 'px';
     }
 
     function setTab(mode) {
+      document.querySelectorAll('.dd.open').forEach((el) => el.classList.remove('open'));
       document.getElementById('tLive').classList.toggle('active', mode === 'live');
       document.getElementById('tPgn').classList.toggle('active', mode === 'pgn');
       document.getElementById('vLive').classList.toggle('active', mode === 'live');
@@ -137,6 +208,111 @@
         syncBoardAspect();
         renderArrow();
       }
+    }
+
+    function extractHeaders(pgnText) {
+      const headers = { ...liveHeaders };
+      const re = /\[([A-Za-z0-9_]+)\s+"([^"]*)"\]/g;
+      let match;
+      while ((match = re.exec(pgnText)) !== null) {
+        headers[match[1]] = match[2];
+      }
+      return headers;
+    }
+
+    function normalizeMoveToken(game, rawToken) {
+      let tok = rawToken.trim();
+      if (!tok || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok)) return null;
+      tok = tok.replace(/[!?]+$/g, '');
+
+      // Soporta notación de promoción tipo b7b8Q o axb7a8q
+      const promoLong = tok.match(/^([a-h][1-8])([a-h][1-8])([qrbnQRBN])$/);
+      if (promoLong) {
+        const mv = game.move({
+          from: promoLong[1],
+          to: promoLong[2],
+          promotion: promoLong[3].toLowerCase()
+        });
+        if (mv) return mv;
+      }
+
+      // Soporta promoción sin '=' tipo e8Q o exd8N
+      const promoNoEq = tok.match(/^([a-h]?x?[a-h][18])([QRBN])([+#]?)$/);
+      if (promoNoEq) {
+        const fixed = `${promoNoEq[1]}=${promoNoEq[2]}${promoNoEq[3]}`;
+        const mv = game.move(fixed, { sloppy: true });
+        if (mv) return mv;
+      }
+
+      return game.move(tok, { sloppy: true });
+    }
+
+    function parsePgnFlexible(pgnText) {
+      const headers = extractHeaders(pgnText);
+      const body = pgnText
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/\{[^}]*\}/g, ' ')
+        .replace(/;[^\n]*/g, ' ')
+        .replace(/\d+\.(\.\.)?/g, ' ')
+        .trim();
+
+      const tokens = body.split(/\s+/).filter(Boolean);
+      const game = new Chess();
+      const moves = [];
+
+      for (const tok of tokens) {
+        if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok)) {
+          headers.Result = tok;
+          break;
+        }
+        const mv = normalizeMoveToken(game, tok);
+        if (!mv) {
+          return { ok: false, error: 'Jugada no reconocida: ' + tok, headers, moves };
+        }
+        moves.push(mv);
+      }
+
+      if (!moves.length) {
+        return { ok: false, error: 'PGN sin jugadas válidas.', headers, moves };
+      }
+
+      if (game.in_checkmate()) {
+        headers.Result = game.turn() === 'w' ? '0-1' : '1-0';
+      }
+      return { ok: true, headers, moves, game };
+    }
+
+    function formatPgn(headers, sans, result = '*') {
+      const keys = ['Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result', 'WhiteElo', 'BlackElo'];
+      const h = { ...headers, Result: result || headers.Result || '*' };
+      const headerLines = keys.map((k) => `[${k} "${h[k] ?? ''}"]`);
+
+      const moveChunks = [];
+      for (let i = 0; i < sans.length; i += 2) {
+        const n = Math.floor(i / 2) + 1;
+        const w = sans[i];
+        const b = sans[i + 1];
+        moveChunks.push(b ? `${n}. ${w} ${b}` : `${n}. ${w}`);
+      }
+
+      // Envuelve líneas a ~78 caracteres como el formato que usas
+      const wrapped = [];
+      let line = '';
+      for (const chunk of moveChunks) {
+        const candidate = line ? `${line} ${chunk}` : chunk;
+        if (candidate.length > 78 && line) {
+          wrapped.push(line);
+          line = chunk;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) wrapped.push(line);
+      if (wrapped.length) {
+        const last = wrapped[wrapped.length - 1];
+        wrapped[wrapped.length - 1] = `${last} ${h.Result}`;
+      }
+      return `${headerLines.join('\n')}\n\n${wrapped.join('\n')}`.trim();
     }
 
     function parseLegalUci(fen, uci) {
@@ -255,7 +431,7 @@
           clearTimeout(t);
           sf.removeEventListener('message', onMsg);
           const legal = parseLegalUci(fen, best);
-          const finalBest = legal ? (best.trim().toLowerCase()) : '';
+          const finalBest = legal ? best.trim().toLowerCase() : '';
           const v = { score, best: finalBest };
           if (finalBest) cache.set(k, v);
           resolve(v);
@@ -352,11 +528,11 @@
 
     async function playSan() {
       const input = document.getElementById('sanInput');
-      const san = input.value.trim();
-      if (!san) return;
-      const move = liveGame.move(san, { sloppy: true });
+      const raw = input.value.trim();
+      if (!raw) return;
+      const move = normalizeMoveToken(liveGame, raw);
       if (!move) {
-        document.getElementById('liveEstado').textContent = 'PGN/SAN inválido: ' + san;
+        document.getElementById('liveEstado').textContent = 'PGN/SAN inválido: ' + raw;
         return;
       }
       selectedSq = null;
@@ -367,7 +543,7 @@
 
     async function refreshLiveEval() {
       const fenTarget = liveGame.fen();
-      const depth = parseInt(document.getElementById('depth').value, 10) || 4;
+      const depth = depthVal || 4;
       currentBestUci = '';
       currentBestSan = '-';
       hideArrow();
@@ -393,7 +569,7 @@
       currentBestSan = '-';
       renderBoard();
 
-      const depth = parseInt(document.getElementById('depth').value, 10) || 4;
+      const depth = depthVal || 4;
       const status = document.getElementById('liveEstado');
       status.textContent = pgnNotation;
 
@@ -426,6 +602,10 @@
       currentBestUci = curr.best || '';
       currentBestSan = currentBestUci ? uciToSan(fenAfter, currentBestUci) : '-';
 
+      if (liveGame.in_checkmate()) {
+        liveHeaders.Result = liveGame.turn() === 'w' ? '0-1' : '1-0';
+      }
+
       updateBar(whiteScoreAfter);
       renderBoard();
       status.textContent = `${pgnNotation} · ${(whiteScoreAfter / 100).toFixed(1)}`;
@@ -433,7 +613,7 @@
     }
 
     function renderLiveLog() {
-      const side = document.getElementById('studentSide').value;
+      const side = studentSideVal;
       const filtered = liveHistory.filter((h) => side === 'both' || h.color === side);
       const pros = filtered.filter((h) => h.kind === 'pro').slice(-5).reverse();
       const contras = filtered.filter((h) => h.kind === 'contra').slice(-5).reverse();
@@ -470,6 +650,7 @@
       evalSeq++;
       liveGame = new Chess();
       liveHistory = [];
+      liveHeaders.Result = '*';
       lastMove = null;
       selectedSq = null;
       legalTargets = new Set();
@@ -483,15 +664,17 @@
     }
 
     function copyLivePgn() {
-      const pgn = liveGame.pgn();
+      const sans = liveGame.history();
+      const formatted = formatPgn(liveHeaders, sans, liveHeaders.Result);
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(pgn).catch(() => {});
+        navigator.clipboard.writeText(formatted).catch(() => {});
       }
-      document.getElementById('liveEstado').textContent = pgn ? 'PGN copiado.' : 'Sin jugadas.';
+      document.getElementById('liveEstado').textContent = sans.length ? 'PGN anotado copiado.' : 'Sin jugadas.';
     }
 
     function sendLiveToPgn() {
-      document.getElementById('pgn').value = liveGame.pgn();
+      const sans = liveGame.history();
+      document.getElementById('pgn').value = formatPgn(liveHeaders, sans, liveHeaders.Result);
       setTab('pgn');
     }
 
@@ -507,30 +690,55 @@
     function clearPgn() {
       document.getElementById('pgn').value = '';
       document.getElementById('out').innerHTML = '';
+      lastFormattedPgn = '';
       document.getElementById('estado').textContent = 'Limpio.';
     }
 
+    function copyFormattedPgn() {
+      if (!lastFormattedPgn) {
+        const raw = document.getElementById('pgn').value.trim();
+        const parsed = parsePgnFlexible(raw);
+        if (!parsed.ok) {
+          document.getElementById('estado').textContent = parsed.error;
+          return;
+        }
+        lastFormattedPgn = formatPgn(parsed.headers, parsed.moves.map((m) => m.san), parsed.headers.Result);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastFormattedPgn).catch(() => {});
+      }
+      document.getElementById('estado').textContent = 'PGN anotado copiado.';
+    }
+
     async function runPgn() {
-      const pgn = document.getElementById('pgn').value.trim();
-      const depth = parseInt(document.getElementById('depth').value, 10) || 4;
-      const sideFilter = document.getElementById('studentSide').value;
+      const rawPgn = document.getElementById('pgn').value.trim();
+      const depth = depthVal || 4;
+      const sideFilter = studentSideVal;
       const estado = document.getElementById('estado');
       const out = document.getElementById('out');
       const btn = document.getElementById('go');
       out.innerHTML = '';
 
-      const g = new Chess();
-      if (!pgn || !g.load_pgn(pgn)) { estado.textContent = 'PGN inválido.'; return; }
+      const parsed = parsePgnFlexible(rawPgn);
+      if (!parsed.ok) {
+        estado.textContent = parsed.error;
+        return;
+      }
+
+      const { headers, moves } = parsed;
+      lastFormattedPgn = formatPgn(headers, moves.map((m) => m.san), headers.Result);
 
       btn.disabled = true;
       estado.textContent = 'Cargando motor...';
       let sf;
-      try { sf = await getEngine(); } catch (_) {
+      try {
+        sf = await getEngine();
+      } catch (_) {
         estado.textContent = 'Error cargando motor.';
-        btn.disabled = false; return;
+        btn.disabled = false;
+        return;
       }
 
-      const moves = g.history({ verbose: true });
       const board = new Chess();
       const pros = [], contras = [];
       let prev = await evalFen(sf, board.fen(), depth);
@@ -561,9 +769,12 @@
 
       btn.disabled = false;
       estado.textContent = 'Listo.';
+      const metaText = `${headers.White} (${headers.WhiteElo}) vs ${headers.Black} (${headers.BlackElo}) · ${headers.Site} · ${headers.Result}`;
       out.innerHTML =
+        `<div class="box pgn-meta">${metaText}</div>` +
         `<div class="box pro"><b>Pros (${pros.length})</b><ul>${pros.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>` +
-        `<div class="box contra"><b>Contras (${contras.length})</b><ul>${contras.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>`;
+        `<div class="box contra"><b>Contras (${contras.length})</b><ul>${contras.map(x => `<li>${x}</li>`).join('') || '<li>-</li>'}</ul></div>` +
+        `<div class="box pgn-meta">${lastFormattedPgn}</div>`;
     }
 
     window.addEventListener('resize', () => {

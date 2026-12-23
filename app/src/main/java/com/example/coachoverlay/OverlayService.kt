@@ -16,11 +16,13 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import java.io.File
 
 class OverlayService : Service() {
 
     private var windowManager: WindowManager? = null
     private var webView: WebView? = null
+    private var bridge: CoachBridge? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -29,11 +31,20 @@ class OverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
+        val localEngineDir = File(filesDir, "engine").apply { mkdirs() }
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/local-engine/", WebViewAssetLoader.InternalStoragePathHandler(this, localEngineDir))
             .build()
 
-        val wv = WebView(this).apply {
+        val wv = WebView(this)
+        val coachBridge = CoachBridge(
+            context = this,
+            evaluateJs = { script -> wv.post { wv.evaluateJavascript(script, null) } }
+        )
+        bridge = coachBridge
+
+        wv.apply {
             setBackgroundColor(Color.TRANSPARENT)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
@@ -44,7 +55,7 @@ class OverlayService : Service() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             }
 
-            addJavascriptInterface(CoachBridge(this@OverlayService), "CoachBridge")
+            addJavascriptInterface(coachBridge, "CoachBridge")
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
@@ -79,6 +90,8 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        bridge?.destroy()
+        bridge = null
         webView?.let {
             windowManager?.removeView(it)
             it.destroy()

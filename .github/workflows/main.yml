@@ -33,7 +33,7 @@ jobs:
           fi
 
       - name: Compilar APK Debug
-        run: gradle assembleDebug
+        run: gradle assembleDebug --refresh-dependencies
 
       - name: Subir APK listo para descargar
         uses: actions/upload-artifact@v4

@@ -874,8 +874,8 @@
       if (!e.target.closest('#settingsPopover') && !e.target.closest('#btnSettings')) document.getElementById('settingsPopover').classList.remove('open');
     });
 
-    function pickSide(val, label, el) { cfg.side = val; document.querySelector('#btnSide span:first-child').textContent = label; document.querySelectorAll('#ddSide .dd-item').forEach(i => i.classList.toggle('active', i.dataset.val === cfg.side)); document.getElementById('ddSide').classList.remove('open'); persistConfig(); renderLiveLog(); }
-    function pickDepth(val, label, el) { cfg.depth = val; document.querySelector('#btnDepth span:first-child').textContent = label; document.querySelectorAll('#ddDepth .dd-item').forEach(i => i.classList.toggle('active', Number(i.dataset.val) === Number(cfg.depth))); document.getElementById('ddDepth').classList.remove('open'); persistConfig(); refreshLiveEval(); }
+    function pickSide(val, label, el) { cfg.side = val; document.querySelector('#btnSide span:first-child').textContent = label; document.querySelectorAll('#ddSide .dd-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); document.getElementById('ddSide').classList.remove('open'); persistConfig(); renderLiveLog(); }
+    function pickDepth(val, label, el) { cfg.depth = val; document.querySelector('#btnDepth span:first-child').textContent = label; document.querySelectorAll('#ddDepth .dd-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); document.getElementById('ddDepth').classList.remove('open'); persistConfig(); refreshLiveEval(); }
 
     function syncBoardAspect() { const wrap = document.querySelector('.board-wrap'); if (!wrap) return; const w = Math.round(wrap.getBoundingClientRect().width); if (w > 0) wrap.style.height = w + 'px'; }
     function setTab(mode) {
@@ -1070,7 +1070,7 @@
       const effectiveDepth = cfg.maiaMode === 'human' ? Math.min(depth, Math.max(2, Math.round((cfg.elo - 600) / 250))) : depth;
       const movetime = effectiveDepth >= 10 ? 2200 : effectiveDepth >= 8 ? 1400 : effectiveDepth >= 6 ? 850 : 450;
       return new Promise(resolve => {
-        let score = 0, best = '', done = false;
+        let score = 0, best = '', done = false, timedOut = false, gotScore = false;
         const finish = () => {
           if (done) return;
           done = true; clearTimeout(t); sf.removeEventListener('message', onMsg);
@@ -1081,16 +1081,16 @@
             const pick = legals[Math.floor(Math.random() * legals.length)];
             chosen = `${pick.from}${pick.to}${pick.promotion || ''}`;
           }
-          const v = { score, best: chosen };
-          if (chosen) cache.set(k, v);
+          const v = { score, best: chosen, valid: gotScore && !timedOut };
+          if (chosen && gotScore && !timedOut) cache.set(k, v);
           resolve(v);
         };
-        const t = setTimeout(() => { try { sf.postMessage('stop'); } catch (_) {} finish(); }, movetime + 1800);
+        const t = setTimeout(() => { timedOut = true; try { sf.postMessage('stop'); } catch (_) {} finish(); }, movetime + 1800);
         const onMsg = e => {
           if (req !== evalSeq || done) return;
           const s = String(e.data || '').trim();
-          if (s.includes('score cp ')) { const v = parseInt(s.split('score cp ')[1], 10); if (!Number.isNaN(v)) score = v; }
-          if (s.includes('score mate ')) { const m = parseInt(s.split('score mate ')[1], 10); if (!Number.isNaN(m)) score = m > 0 ? 9000 : -9000; }
+          if (s.includes('score cp ')) { const v = parseInt(s.split('score cp ')[1], 10); if (!Number.isNaN(v)) { score = v; gotScore = true; } }
+          if (s.includes('score mate ')) { const m = parseInt(s.split('score mate ')[1], 10); if (!Number.isNaN(m)) { score = m > 0 ? 9000 : -9000; gotScore = true; } }
           if (s.startsWith('bestmove')) { best = (s.split(/\s+/)[1] || '').trim(); finish(); }
         };
         sf.addEventListener('message', onMsg);
@@ -1108,6 +1108,7 @@
       try {
         const res = await evalFen(await getEngine(), fen, cfg.depth || 6);
         if (liveGame.fen() !== fen) return;
+        if (res.valid) prevWhiteScore = whitePerspectiveCp(fen, res.score);
         currentBestUci = res.best || '';
         const p = parseLegalUci(fen, currentBestUci);
         currentBestSan = p ? p.san : '-';
@@ -1135,7 +1136,7 @@
       liveHeaders.Termination = outcome.termination;
 
       if (liveGame.game_over()) {
-        liveHistory.push({ color: move.color, kind: 'pro', html: `<span class="sym sym-be">★</span>${pgnNotation} · ${outcome.termination}` });
+        liveHistory.push({ color: move.color, kind: 'pro', whiteScoreAfter: move.color === 'w' ? 9000 : -9000, html: `<span class="sym sym-be">★</span>${pgnNotation} · ${outcome.termination}` });
         document.getElementById('liveEstado').textContent = `${pgnNotation} · ${outcome.termination}`;
         renderBoard(); renderLiveLog(); syncEndOverlay();
         return;
@@ -1143,21 +1144,35 @@
 
       const status = document.getElementById('liveEstado');
       status.textContent = `${pgnNotation} · analizando...`;
-      let curr = { score: 0, best: '' };
-      try { curr = await evalFen(await getEngine(), fenAfter, cfg.depth || 6); } catch (_) {}
+      let sf = null;
+      try { sf = await getEngine(); } catch (_) {}
+
+      let beforeWhite = prevWhiteScore;
+      if (sf && (liveHistory.length === 0 || Math.abs(prevWhiteScore) === 0)) {
+        try {
+          const beforeEval = await evalFen(sf, fenBefore, Math.min(cfg.depth || 6, 6));
+          if (beforeEval.valid) beforeWhite = whitePerspectiveCp(fenBefore, beforeEval.score);
+        } catch (_) {}
+      }
+
+      let curr = { score: 0, best: '', valid: false };
+      try { if (sf) curr = await evalFen(sf, fenAfter, cfg.depth || 6); } catch (_) {}
       if (liveGame.fen() !== fenAfter) return;
 
-      const beforeRaw = move.color === 'w' ? prevWhiteScore : -prevWhiteScore;
-      const diff = getMoveDeltaCp(fenBefore, beforeRaw, fenAfter, curr.score, move.color);
-      const moverPrevScore = move.color === 'w' ? prevWhiteScore : -prevWhiteScore;
+      const beforeRaw = move.color === 'w' ? beforeWhite : -beforeWhite;
+      const diff = curr.valid ? getMoveDeltaCp(fenBefore, beforeRaw, fenAfter, curr.score, move.color) : 0;
+      const moverPrevScore = move.color === 'w' ? beforeWhite : -beforeWhite;
       const isBest = prevBestUci && prevBestUci.slice(0, 4) === (move.from + move.to);
-      const badge = classifyMove(diff, isBest, Boolean(move.captured), move.san.includes('+'), liveHistory.length + 1, moverPrevScore);
+      const badge = curr.valid
+        ? classifyMove(diff, isBest, Boolean(move.captured), move.san.includes('+'), liveHistory.length + 1, moverPrevScore)
+        : { sym: '✓', cls: 'sym-ok', kind: 'pro' };
       lastBadge = { sq: move.to, sym: badge.sym, cls: badge.cls };
       const sign = diff >= 0 ? '+' : '';
       const extra = badge.kind === 'contra' && prevBestSan !== '-' ? ` · Mejor: ${prevBestSan}` : '';
-      liveHistory.push({ color: move.color, kind: badge.kind, html: `<span class="sym ${badge.cls}">${badge.sym}</span>${pgnNotation} (${sign}${(diff / 100).toFixed(1)})${extra}` });
+      const afterWhite = curr.valid ? whitePerspectiveCp(fenAfter, curr.score) : beforeWhite;
+      liveHistory.push({ color: move.color, kind: badge.kind, whiteScoreAfter: afterWhite, html: `<span class="sym ${badge.cls}">${badge.sym}</span>${pgnNotation} (${sign}${(diff / 100).toFixed(1)})${extra}` });
 
-      prevWhiteScore = whitePerspectiveCp(fenAfter, curr.score);
+      prevWhiteScore = afterWhite;
       currentBestUci = curr.best || '';
       const p = parseLegalUci(fenAfter, currentBestUci);
       currentBestSan = p ? p.san : '-';
@@ -1215,6 +1230,8 @@
     function undoLive() {
       if (!liveGame.undo()) return;
       liveHistory.pop();
+      prevWhiteScore = liveHistory.length ? (liveHistory[liveHistory.length - 1].whiteScoreAfter ?? 0) : 0;
+      document.getElementById('evalBar').style.width = (50 + Math.max(-600, Math.min(600, prevWhiteScore)) / 600 * 45).toFixed(1) + '%';
       const outcome = getGameOutcome(liveGame);
       liveHeaders.Result = outcome.result; liveHeaders.Termination = outcome.termination;
       lastMove = null; lastBadge = null; selectedSq = null; legalTargets = new Set(); currentBestUci = ''; currentBestSan = '-';
@@ -1254,9 +1271,9 @@
         estado.textContent = `${i + 1}/${moves.length} (d${depth})`;
         const include = sideFilter === 'both' || m.color === sideFilter;
         const n = Math.floor(i / 2) + 1, pgnMove = m.color === 'w' ? `${n}. ${m.san}` : `${n}... ${m.san}`;
-        if (board.in_checkmate()) { if (include) pros.push(`<span class="sym sym-br">!!</span>${pgnMove} (Jaque mate)`); prev = { score: m.color === 'w' ? 9000 : -9000, best: '' }; continue; }
+        if (board.in_checkmate()) { if (include) pros.push(`<span class="sym sym-br">!!</span>${pgnMove} (Jaque mate)`); prev = { score: m.color === 'w' ? 9000 : -9000, best: '', valid: true }; continue; }
         const curr = await evalFen(sf, board.fen(), depth);
-        const diff = getMoveDeltaCp(fenBefore, prev.score, board.fen(), curr.score, m.color);
+        const diff = curr.valid ? getMoveDeltaCp(fenBefore, prev.score, board.fen(), curr.score, m.color) : 0;
         const moverPrevScore = whitePerspectiveCp(fenBefore, prev.score);
         const isBest = prev.best && prev.best.slice(0, 4) === (m.from + m.to);
         const badge = classifyMove(diff, isBest, Boolean(m.captured), m.san.includes('+'), i + 1, moverPrevScore);

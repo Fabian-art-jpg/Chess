@@ -30,6 +30,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:maxLines="1"
+                android:ellipsize="end"
                 android:text="Coach Live Overlay"
                 android:textColor="#F3F5F8"
                 android:textSize="14sp"
@@ -37,9 +39,12 @@
 
             <Button
                 android:id="@+id/btn_min"
-                android:layout_width="wrap_content"
+                android:layout_width="44dp"
                 android:layout_height="34dp"
-                android:minWidth="44dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:gravity="center"
                 android:text="○"
                 android:textColor="#FFFFFF"
                 android:backgroundTint="#2A3040" />
@@ -49,6 +54,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="34dp"
                 android:layout_marginStart="6dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:gravity="center"
                 android:text="SALIR"
                 android:textColor="#FFFFFF"
                 android:backgroundTint="#1976D2" />

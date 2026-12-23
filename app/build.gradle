@@ -1,42 +1,30 @@
-plugins {
-    id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
-}
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-android {
-    namespace 'com.coach.liveoverlay'
-    compileSdk 35
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    defaultConfig {
-        applicationId 'com.coach.liveoverlay'
-        minSdk 24
-        targetSdk 35
-        versionCode 1
-        versionName '1.0'
-    }
+    <application
+        android:allowBackup="true"
+        android:label="Coach Overlay"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true">
 
-    buildTypes {
-        release {
-            minifyEnabled false
-        }
-    }
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = '17'
-    }
-
-    androidResources {
-        noCompress += ['wasm']
-    }
-}
-
-dependencies {
-    implementation 'androidx.core:core-ktx:1.15.0'
-    implementation 'androidx.webkit:webkit:1.12.1'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
-}
+        <service
+            android:name=".OverlayService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+    </application>
+</manifest>

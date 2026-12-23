@@ -12,7 +12,6 @@
       --glass-bg: rgba(16, 19, 26, 0.72);
       --glass-card: rgba(28, 32, 42, 0.88);
       --ctrl-alpha: 0.88;
-      --glass-blur: 12px;
       --sq-light: #d8c3a5;
       --sq-dark: #769656;
       --text: #f3f5f8;
@@ -31,14 +30,28 @@
     .shell {
       position: relative;
       margin: 0;
-      padding: 12px 8px 14px;
+      padding: 0 8px 14px;
       border-radius: 0 0 14px 14px;
-      border: 0;
       background: transparent;
-      box-shadow: none;
       overflow: visible;
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28px, #000 100%);
-      mask-image: linear-gradient(to bottom, transparent 0%, #000 28px, #000 100%);
+    }
+
+    /* Degradado puro al tope: sin blur ni difuminado */
+    .ios-top-frost {
+      position: sticky;
+      top: 0;
+      z-index: 75;
+      margin: 0 -8px 8px;
+      padding: 8px 8px 16px;
+      background: linear-gradient(
+        to bottom,
+        var(--glass-bg) 0%,
+        var(--glass-bg) 56%,
+        rgba(16, 19, 26, 0.35) 82%,
+        rgba(16, 19, 26, 0.0) 100%
+      );
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0, 0, 0, 0.12) 94%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0, 0, 0, 0.12) 94%, transparent 100%);
     }
 
     .topbar {
@@ -87,10 +100,10 @@
       position: absolute;
       top: 44px;
       right: 0;
-      width: min(310px, 95vw);
+      width: min(316px, 96vw);
       max-height: 76vh;
       overflow-y: auto;
-      z-index: 90;
+      z-index: 95;
       padding: 10px 11px;
       border-radius: 14px;
       border: 1.5px solid var(--accent);
@@ -165,6 +178,22 @@
       gap: 5px;
       margin-bottom: 8px;
     }
+    .board-presets {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .b-preset {
+      height: 26px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      overflow: hidden;
+      display: flex;
+      opacity: 1;
+    }
+    .b-preset span { flex: 1; height: 100%; }
     .swatch {
       height: 22px;
       border-radius: 7px;
@@ -208,7 +237,6 @@
       color: #fff;
     }
 
-    /* Bloom suave sin bordes cuadrados ni capas pesadas */
     button,
     .tab,
     .gear-btn,
@@ -265,7 +293,7 @@
       top: calc(100% + 4px);
       left: 0;
       right: 0;
-      z-index: 60;
+      z-index: 80;
       background: rgba(20, 23, 31, 0.96);
       border: 1px solid var(--accent);
       border-radius: 12px;
@@ -435,101 +463,106 @@
 </head>
 <body>
   <div class="shell">
-    <div class="topbar">
-      <div class="tabs">
-        <button id="tLive" class="tab active" type="button" onclick="setTab('live')">En vivo</button>
-        <button id="tPgn" class="tab" type="button" onclick="setTab('pgn')">PGN</button>
-      </div>
-      <button id="btnSettings" class="gear-btn" type="button" title="Ajustes" onclick="toggleSettings()">⚙</button>
+    <div class="ios-top-frost">
+      <div class="topbar">
+        <div class="tabs">
+          <button id="tLive" class="tab active" type="button" onclick="setTab('live')">En vivo</button>
+          <button id="tPgn" class="tab" type="button" onclick="setTab('pgn')">PGN</button>
+        </div>
+        <button id="btnSettings" class="gear-btn" type="button" title="Ajustes" onclick="toggleSettings()">⚙</button>
 
-      <div id="settingsPopover" class="settings-popover">
-        <div class="settings-title">
-          <span>Ajustes, paleta y Maia 3</span>
-          <button type="button" class="sec" style="width:auto;padding:3px 8px;border-radius:8px;font-size:11px;" onclick="resetConfig()">Reset</button>
-        </div>
+        <div id="settingsPopover" class="settings-popover">
+          <div class="settings-title">
+            <span>Ajustes, paleta y Maia 3</span>
+            <button type="button" class="sec" style="width:auto;padding:3px 8px;border-radius:8px;font-size:11px;" onclick="resetConfig()">Reset</button>
+          </div>
 
-        <div class="sec-label">Paleta de colores</div>
-        <div id="paletteGrid" class="palette-grid"></div>
-        <div class="set-row">
-          <span>Tono (H)</span>
-          <input id="rngHue" type="range" min="0" max="360" value="210" oninput="onPaletteChange()" />
-          <span id="valHue" class="set-val">210°</span>
-        </div>
-        <div class="set-row">
-          <span>Intensidad (S)</span>
-          <input id="rngSat" type="range" min="0" max="100" value="78" oninput="onPaletteChange()" />
-          <span id="valSat" class="set-val">78%</span>
-        </div>
-        <div class="set-row">
-          <span>Luminosidad (L)</span>
-          <input id="rngLight" type="range" min="25" max="75" value="46" oninput="onPaletteChange()" />
-          <span id="valLight" class="set-val">46%</span>
-        </div>
-        <div class="set-row">
-          <span>Casilla clara</span>
-          <input id="colLight" type="color" value="#d8c3a5" oninput="onBoardColorsChange()" />
-          <span>Oscura</span>
-          <input id="colDark" type="color" value="#769656" oninput="onBoardColorsChange()" />
-        </div>
+          <div class="sec-label">Paleta de colores</div>
+          <div id="paletteGrid" class="palette-grid"></div>
+          <div class="set-row">
+            <span>Tono (H)</span>
+            <input id="rngHue" type="range" min="0" max="360" value="210" oninput="onPaletteChange()" />
+            <span id="valHue" class="set-val">210°</span>
+          </div>
+          <div class="set-row">
+            <span>Intensidad (S)</span>
+            <input id="rngSat" type="range" min="0" max="100" value="78" oninput="onPaletteChange()" />
+            <span id="valSat" class="set-val">78%</span>
+          </div>
+          <div class="set-row">
+            <span>Luminosidad (L)</span>
+            <input id="rngLight" type="range" min="25" max="75" value="46" oninput="onPaletteChange()" />
+            <span id="valLight" class="set-val">46%</span>
+          </div>
 
-        <div class="sec-label">Transparencia y desenfoque</div>
-        <div class="set-row">
-          <span>Fondo overlay</span>
-          <input id="rngBgAlpha" type="range" min="0" max="100" value="72" oninput="onVisualChange()" />
-          <span id="valBgAlpha" class="set-val">72%</span>
-        </div>
-        <div class="set-row">
-          <span>Botones / cajas</span>
-          <input id="rngCtrlAlpha" type="range" min="20" max="100" value="88" oninput="onVisualChange()" />
-          <span id="valCtrlAlpha" class="set-val">88%</span>
-        </div>
-        <div class="set-row">
-          <span>Desenfoque</span>
-          <input id="rngBlur" type="range" min="0" max="24" value="12" oninput="onVisualChange()" />
-          <span id="valBlur" class="set-val">12dp</span>
-        </div>
+          <div class="sec-label">Color del tablero</div>
+          <div id="boardPresets" class="board-presets"></div>
+          <div class="set-row">
+            <span>Casilla clara</span>
+            <input id="colLight" type="color" value="#d8c3a5" oninput="onBoardColorsChange()" />
+            <span>Oscura</span>
+            <input id="colDark" type="color" value="#769656" oninput="onBoardColorsChange()" />
+          </div>
 
-        <div class="sec-label">Perfil Maia 3 (sobre Stockfish)</div>
-        <div class="mode-row">
-          <button id="mMachine" class="mode-btn" type="button" onclick="setMaiaMode('machine')">Máquina</button>
-          <button id="mHuman" class="mode-btn active" type="button" onclick="setMaiaMode('human')">Humano</button>
-          <button id="mAggro" class="mode-btn" type="button" onclick="setMaiaMode('aggressive')">Agresivo</button>
-        </div>
-        <div class="set-row">
-          <span>Elo estimado</span>
-          <input id="rngElo" type="range" min="800" max="2600" step="100" value="1600" oninput="onMaiaChange()" />
-          <span id="valElo" class="set-val">1600</span>
-        </div>
-        <div class="set-row" style="margin-bottom:0;">
-          <span>Temp. humana</span>
-          <input id="rngTemp" type="range" min="1" max="10" value="5" oninput="onMaiaChange()" />
-          <span id="valTemp" class="set-val">0.5</span>
-        </div>
-      </div>
-    </div>
+          <div class="sec-label">Transparencia y degradado</div>
+          <div class="set-row">
+            <span>Fondo overlay</span>
+            <input id="rngBgAlpha" type="range" min="0" max="100" value="72" oninput="onVisualChange()" />
+            <span id="valBgAlpha" class="set-val">72%</span>
+          </div>
+          <div class="set-row">
+            <span>Botones / cajas</span>
+            <input id="rngCtrlAlpha" type="range" min="20" max="100" value="88" oninput="onVisualChange()" />
+            <span id="valCtrlAlpha" class="set-val">88%</span>
+          </div>
+          <div class="set-row">
+            <span>Intensidad degradado</span>
+            <input id="rngBlur" type="range" min="0" max="100" value="72" oninput="onVisualChange()" />
+            <span id="valBlur" class="set-val">72%</span>
+          </div>
 
-    <div class="row2">
-      <div id="ddSide" class="dd">
-        <button id="btnSide" class="dd-btn" type="button" onclick="toggleDd('ddSide')">
-          <span>Alumno: Blancas</span><span>▾</span>
-        </button>
-        <div class="dd-menu">
-          <div class="dd-item active" data-val="w" onclick="pickSide('w', 'Alumno: Blancas', this)">Alumno: Blancas</div>
-          <div class="dd-item" data-val="b" onclick="pickSide('b', 'Alumno: Negras', this)">Alumno: Negras</div>
-          <div class="dd-item" data-val="both" onclick="pickSide('both', 'Ambos bandos', this)">Ambos bandos</div>
+          <div class="sec-label">Perfil Maia 3 (sobre Stockfish)</div>
+          <div class="mode-row">
+            <button id="mMachine" class="mode-btn" type="button" onclick="setMaiaMode('machine')">Máquina</button>
+            <button id="mHuman" class="mode-btn active" type="button" onclick="setMaiaMode('human')">Humano</button>
+            <button id="mAggro" class="mode-btn" type="button" onclick="setMaiaMode('aggressive')">Agresivo</button>
+          </div>
+          <div class="set-row">
+            <span>Elo estimado</span>
+            <input id="rngElo" type="range" min="800" max="2600" step="100" value="1600" oninput="onMaiaChange()" />
+            <span id="valElo" class="set-val">1600</span>
+          </div>
+          <div class="set-row" style="margin-bottom:0;">
+            <span>Temp. humana</span>
+            <input id="rngTemp" type="range" min="1" max="10" value="5" oninput="onMaiaChange()" />
+            <span id="valTemp" class="set-val">0.5</span>
+          </div>
         </div>
       </div>
 
-      <div id="ddDepth" class="dd">
-        <button id="btnDepth" class="dd-btn" type="button" onclick="toggleDd('ddDepth')">
-          <span>Preciso (d6)</span><span>▾</span>
-        </button>
-        <div class="dd-menu">
-          <div class="dd-item" data-val="4" onclick="pickDepth(4, 'Rápido (d4)', this)">Rápido (d4)</div>
-          <div class="dd-item" data-val="5" onclick="pickDepth(5, 'Normal (d5)', this)">Normal (d5)</div>
-          <div class="dd-item active" data-val="6" onclick="pickDepth(6, 'Preciso (d6)', this)">Preciso (d6)</div>
-          <div class="dd-item" data-val="8" onclick="pickDepth(8, 'Profundo (d8)', this)">Profundo (d8)</div>
-          <div class="dd-item" data-val="10" onclick="pickDepth(10, 'Máx (d10)', this)">Máx (d10)</div>
+      <div class="row2" style="margin-bottom:0;">
+        <div id="ddSide" class="dd">
+          <button id="btnSide" class="dd-btn" type="button" onclick="toggleDd('ddSide')">
+            <span>Alumno: Blancas</span><span>▾</span>
+          </button>
+          <div class="dd-menu">
+            <div class="dd-item active" data-val="w" onclick="pickSide('w', 'Alumno: Blancas', this)">Alumno: Blancas</div>
+            <div class="dd-item" data-val="b" onclick="pickSide('b', 'Alumno: Negras', this)">Alumno: Negras</div>
+            <div class="dd-item" data-val="both" onclick="pickSide('both', 'Ambos bandos', this)">Ambos bandos</div>
+          </div>
+        </div>
+
+        <div id="ddDepth" class="dd">
+          <button id="btnDepth" class="dd-btn" type="button" onclick="toggleDd('ddDepth')">
+            <span>Preciso (d6)</span><span>▾</span>
+          </button>
+          <div class="dd-menu">
+            <div class="dd-item" data-val="4" onclick="pickDepth(4, 'Rápido (d4)', this)">Rápido (d4)</div>
+            <div class="dd-item" data-val="5" onclick="pickDepth(5, 'Normal (d5)', this)">Normal (d5)</div>
+            <div class="dd-item active" data-val="6" onclick="pickDepth(6, 'Preciso (d6)', this)">Preciso (d6)</div>
+            <div class="dd-item" data-val="8" onclick="pickDepth(8, 'Profundo (d8)', this)">Profundo (d8)</div>
+            <div class="dd-item" data-val="10" onclick="pickDepth(10, 'Máx (d10)', this)">Máx (d10)</div>
+          </div>
         </div>
       </div>
     </div>
@@ -605,12 +638,19 @@
       '#1976d2', '#00bcd4', '#22c55e', '#eab308', '#f97316', '#ff3b5c',
       '#a855f7', '#ec4899', '#64748b', '#14b8a6', '#84cc16', '#f43f5e'
     ];
+    const BOARD_PRESETS = [
+      { name: 'Clásico', light: '#d8c3a5', dark: '#769656' },
+      { name: 'Madera', light: '#f0d9b5', dark: '#b58863' },
+      { name: 'Océano', light: '#dee3e6', dark: '#5a7d95' },
+      { name: 'Esmeralda', light: '#e8f1e6', dark: '#3f7d63' },
+      { name: 'Grafito', light: '#9aa3b2', dark: '#374151' }
+    ];
     const STORAGE_KEY = 'coach_overlay_cfg_v2';
 
     const DEFAULT_CFG = {
       hue: 210, sat: 78, light: 46, accent: '#1976d2',
       sqLight: '#d8c3a5', sqDark: '#769656',
-      bgAlpha: 72, controlsAlpha: 88, blur: 12,
+      bgAlpha: 72, controlsAlpha: 88, blur: 72,
       maiaMode: 'human', elo: 1600, temp: 5,
       side: 'w', depth: 6
     };
@@ -705,7 +745,7 @@
       document.getElementById('valLight').textContent = `${cfg.light}%`;
       document.getElementById('valBgAlpha').textContent = `${cfg.bgAlpha}%`;
       document.getElementById('valCtrlAlpha').textContent = `${cfg.controlsAlpha}%`;
-      document.getElementById('valBlur').textContent = `${cfg.blur}dp`;
+      document.getElementById('valBlur').textContent = `${cfg.blur}%`;
       document.getElementById('valElo').textContent = `${cfg.elo}`;
       document.getElementById('valTemp').textContent = `${(cfg.temp / 10).toFixed(1)}`;
 
@@ -726,23 +766,26 @@
       const rgb = hexToRgb(cfg.accent);
       const r = document.documentElement;
       const ctrlRatio = (cfg.controlsAlpha / 100).toFixed(2);
+      const bgRatio = (cfg.bgAlpha / 100).toFixed(2);
+      const gradRatio = Math.max(bgRatio, (cfg.blur / 100)).toFixed(2);
+
       r.style.setProperty('--accent', cfg.accent);
       r.style.setProperty('--accent-soft', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.24)`);
       r.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.55)`);
-      r.style.setProperty('--glass-bg', `rgba(16, 19, 26, ${(cfg.bgAlpha / 100).toFixed(2)})`);
+      r.style.setProperty('--glass-bg', `rgba(16, 19, 26, ${gradRatio})`);
       r.style.setProperty('--glass-card', `rgba(28, 32, 42, ${ctrlRatio})`);
       r.style.setProperty('--ctrl-alpha', ctrlRatio);
-      r.style.setProperty('--glass-blur', `${cfg.blur}px`);
       r.style.setProperty('--sq-light', cfg.sqLight);
       r.style.setProperty('--sq-dark', cfg.sqDark);
 
       try {
         if (window.CoachBridge) {
           if (typeof window.CoachBridge.setAccentColor === 'function') window.CoachBridge.setAccentColor(cfg.accent);
-          if (typeof window.CoachBridge.setOverlayOpacity === 'function') window.CoachBridge.setOverlayOpacity(cfg.bgAlpha, cfg.controlsAlpha, cfg.blur);
+          if (typeof window.CoachBridge.setOverlayOpacity === 'function') window.CoachBridge.setOverlayOpacity(cfg.bgAlpha, cfg.controlsAlpha, 0);
         }
       } catch (_) {}
       renderPalette();
+      renderBoardPresets();
     }
 
     function renderPalette() {
@@ -755,6 +798,27 @@
         b.style.background = hex;
         b.onclick = () => { cfg.accent = hex; applyConfigVisuals(); persistConfig(); };
         grid.appendChild(b);
+      }
+    }
+
+    function renderBoardPresets() {
+      const wrap = document.getElementById('boardPresets');
+      wrap.innerHTML = '';
+      for (const p of BOARD_PRESETS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'b-preset';
+        btn.title = p.name;
+        btn.innerHTML = `<span style="background:${p.light}"></span><span style="background:${p.dark}"></span>`;
+        btn.onclick = () => {
+          cfg.sqLight = p.light;
+          cfg.sqDark = p.dark;
+          syncInputsFromConfig();
+          applyConfigVisuals();
+          persistConfig();
+          renderBoard();
+        };
+        wrap.appendChild(btn);
       }
     }
 
@@ -810,8 +874,8 @@
       if (!e.target.closest('#settingsPopover') && !e.target.closest('#btnSettings')) document.getElementById('settingsPopover').classList.remove('open');
     });
 
-    function pickSide(val, label, el) { cfg.side = val; document.querySelector('#btnSide span:first-child').textContent = label; document.querySelectorAll('#ddSide .dd-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); document.getElementById('ddSide').classList.remove('open'); persistConfig(); renderLiveLog(); }
-    function pickDepth(val, label, el) { cfg.depth = val; document.querySelector('#btnDepth span:first-child').textContent = label; document.querySelectorAll('#ddDepth .dd-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); document.getElementById('ddDepth').classList.remove('open'); persistConfig(); refreshLiveEval(); }
+    function pickSide(val, label, el) { cfg.side = val; document.querySelector('#btnSide span:first-child').textContent = label; document.querySelectorAll('#ddSide .dd-item').forEach(i => i.classList.toggle('active', i.dataset.val === cfg.side)); document.getElementById('ddSide').classList.remove('open'); persistConfig(); renderLiveLog(); }
+    function pickDepth(val, label, el) { cfg.depth = val; document.querySelector('#btnDepth span:first-child').textContent = label; document.querySelectorAll('#ddDepth .dd-item').forEach(i => i.classList.toggle('active', Number(i.dataset.val) === Number(cfg.depth))); document.getElementById('ddDepth').classList.remove('open'); persistConfig(); refreshLiveEval(); }
 
     function syncBoardAspect() { const wrap = document.querySelector('.board-wrap'); if (!wrap) return; const w = Math.round(wrap.getBoundingClientRect().width); if (w > 0) wrap.style.height = w + 'px'; }
     function setTab(mode) {

@@ -1,56 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/overlay_root"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/overlay_window_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:background="@drawable/bg_overlay_glass"
-    android:padding="6dp"
-    android:clipToOutline="true">
+    android:background="@android:color/transparent">
 
     <LinearLayout
-        android:id="@+id/overlay_header"
+        android:id="@+id/overlay_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:orientation="vertical"
+        android:background="@drawable/bg_overlay_glass"
+        android:padding="6dp"
+        android:clipToOutline="true">
 
-        <TextView
-            android:id="@+id/tv_title"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:id="@+id/overlay_header"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Coach Live Overlay"
-            android:textColor="#F3F5F8"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
 
-        <Button
-            android:id="@+id/btn_min"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:minWidth="44dp"
-            android:text="X"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#2A3040" />
+            <TextView
+                android:id="@+id/tv_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Coach Live Overlay"
+                android:textColor="#F3F5F8"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btn_exit"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginStart="6dp"
-            android:text="SALIR"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#1976D2" />
+            <Button
+                android:id="@+id/btn_min"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:minWidth="44dp"
+                android:text="○"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#2A3040" />
+
+            <Button
+                android:id="@+id/btn_exit"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:text="SALIR"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#1976D2" />
+        </LinearLayout>
+
+        <WebView
+            android:id="@+id/webview"
+            android:layout_width="match_parent"
+            android:layout_height="560dp"
+            android:background="@android:color/transparent" />
     </LinearLayout>
 
-    <WebView
-        android:id="@+id/webview"
-        android:layout_width="match_parent"
-        android:layout_height="560dp"
-        android:background="@android:color/transparent" />
-</LinearLayout>
+    <FrameLayout
+        android:id="@+id/bubble_root"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="top|end"
+        android:visibility="gone"
+        android:background="@drawable/bg_bubble_glass"
+        android:clipToOutline="true">
+
+        <TextView
+            android:id="@+id/tv_bubble"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="♔"
+            android:textColor="#F3F5F8"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+</FrameLayout>

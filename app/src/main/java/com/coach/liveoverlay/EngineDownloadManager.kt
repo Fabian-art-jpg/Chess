@@ -13,8 +13,8 @@ data class EngineVariantSpec(
     val id: String,
     val jsName: String,
     val wasmName: String,
-    val jsUrl: String,
-    val wasmUrl: String,
+    val jsUrls: List<String>,
+    val wasmUrls: List<String>,
     val expectedWasmSha256: String? = null
 )
 
@@ -26,22 +26,43 @@ object StockfishCatalog {
             id = "lite",
             jsName = "stockfish-19-lite.js",
             wasmName = "stockfish-19-lite.wasm",
-            jsUrl = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.js",
-            wasmUrl = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.wasm"
+            jsUrls = listOf(
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.js",
+                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19-lite.js",
+                "https://cdn.jsdelivr.net/npm/stockfish@17.1.0/src/stockfish-17.1-lite-single.js"
+            ),
+            wasmUrls = listOf(
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-lite.wasm",
+                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19-lite.wasm"
+            )
         ),
         "single" to EngineVariantSpec(
             id = "single",
             jsName = "stockfish-19-single.js",
             wasmName = "stockfish-19-single.wasm",
-            jsUrl = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-single.js",
-            wasmUrl = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-single.wasm"
+            jsUrls = listOf(
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-single.js",
+                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19-single.js"
+            ),
+            wasmUrls = listOf(
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19-single.wasm",
+                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19-single.wasm"
+            )
         ),
         "normal" to EngineVariantSpec(
             id = "normal",
             jsName = "stockfish-19.js",
             wasmName = "stockfish-19.wasm",
-            jsUrl = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19.js",
-            wasmUrl = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19.wasm"
+            jsUrls = listOf(
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19.js",
+                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19.js",
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish.js"
+            ),
+            wasmUrls = listOf(
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish-19.wasm",
+                "https://unpkg.com/stockfish@19.0.2/src/stockfish-19.wasm",
+                "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/src/stockfish.wasm"
+            )
         )
     )
 }
@@ -83,7 +104,7 @@ class EngineDownloadManager(private val context: Context) {
             onProgress(5, "Descargando ${spec.jsName}...")
             val tempJs = File(engineDir, "${spec.jsName}.part")
             val finalJs = File(engineDir, spec.jsName)
-            downloadFile(spec.jsUrl, tempJs) { pct ->
+            downloadFromMirrors(spec.jsUrls, tempJs) { pct ->
                 onProgress((pct * 0.15).toInt().coerceIn(0, 15), "JS ${spec.id}: $pct%")
             }
             if (finalJs.exists()) finalJs.delete()
@@ -95,7 +116,7 @@ class EngineDownloadManager(private val context: Context) {
             val finalWasm = File(engineDir, spec.wasmName)
             val tempWasm = File(engineDir, "${spec.wasmName}.part")
             onProgress(15, "Descargando ${spec.wasmName}...")
-            downloadFile(spec.wasmUrl, tempWasm) { pct ->
+            downloadFromMirrors(spec.wasmUrls, tempWasm) { pct ->
                 onProgress(15 + (pct * 0.80).toInt(), "WASM ${spec.id}: $pct%")
             }
 
@@ -122,11 +143,26 @@ class EngineDownloadManager(private val context: Context) {
         }
     }
 
+    private fun downloadFromMirrors(urls: List<String>, target: File, onPct: (Int) -> Unit) {
+        var lastError: Exception? = null
+        for (url in urls) {
+            try {
+                downloadFile(url, target, onPct)
+                return
+            } catch (e: Exception) {
+                lastError = e
+                target.delete()
+            }
+        }
+        throw lastError ?: IllegalStateException("Sin espejos disponibles")
+    }
+
     private fun downloadFile(urlStr: String, target: File, onPct: (Int) -> Unit) {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
             instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "CoachOverlay/1.0 (Android)")
         }
         try {
             if (conn.responseCode !in 200..299) {

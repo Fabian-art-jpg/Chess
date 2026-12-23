@@ -27,6 +27,7 @@ class OverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var webView: WebView? = null
     private var bridge: CoachBridge? = null
+    private var layoutParams: WindowManager.LayoutParams? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -49,7 +50,8 @@ class OverlayService : Service() {
         val wv = WebView(this)
         val coachBridge = CoachBridge(
             context = this,
-            evaluateJs = { script -> wv.post { wv.evaluateJavascript(script, null) } }
+            evaluateJs = { script -> wv.post { wv.evaluateJavascript(script, null) } },
+            onCollapsedChanged = { collapsed -> setCollapsedMode(collapsed) }
         )
         bridge = coachBridge
 
@@ -83,19 +85,36 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
+        val density = resources.displayMetrics.density
+        val compactHeight = (540 * density).toInt()
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            compactHeight,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (28 * density).toInt()
         }
 
+        layoutParams = params
         webView = wv
         windowManager?.addView(wv, params)
+    }
+
+    private fun setCollapsedMode(collapsed: Boolean) {
+        val params = layoutParams ?: return
+        val wv = webView ?: return
+        val density = resources.displayMetrics.density
+        params.height = if (collapsed) {
+            (72 * density).toInt()
+        } else {
+            (540 * density).toInt()
+        }
+        windowManager?.updateViewLayout(wv, params)
     }
 
     private fun startAsForeground() {
@@ -145,6 +164,7 @@ class OverlayService : Service() {
             it.destroy()
         }
         webView = null
+        layoutParams = null
         windowManager = null
         super.onDestroy()
     }

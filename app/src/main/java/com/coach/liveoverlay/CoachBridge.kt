@@ -14,7 +14,8 @@ class CoachBridge(
     context: Context,
     private val evaluateJs: (String) -> Unit,
     private val onAccentChanged: (String) -> Unit = {},
-    private val onOpacityChanged: (Int, Int, Int) -> Unit = { _, _, _ -> }
+    private val onOpacityChanged: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    private val onCollapsedChanged: (Boolean) -> Unit = {}
 ) {
     private val prefs = context.getSharedPreferences("coach_overlay_prefs", Context.MODE_PRIVATE)
     private val downloader = EngineDownloadManager(context.applicationContext)
@@ -37,6 +38,11 @@ class CoachBridge(
     @JavascriptInterface
     fun setOverlayOpacity(bgAlpha: Int, ctrlAlpha: Int, blur: Int) {
         mainHandler.post { onOpacityChanged(bgAlpha, ctrlAlpha, blur) }
+    }
+
+    @JavascriptInterface
+    fun setOverlayCollapsed(collapsed: Boolean) {
+        mainHandler.post { onCollapsedChanged(collapsed) }
     }
 
     @JavascriptInterface

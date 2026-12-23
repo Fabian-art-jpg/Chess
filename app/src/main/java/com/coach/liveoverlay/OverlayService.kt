@@ -27,6 +27,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.app.NotificationCompat
 import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.math.abs
 
 class OverlayService : Service() {
@@ -36,14 +39,14 @@ class OverlayService : Service() {
     private var layoutParams: WindowManager.LayoutParams? = null
 
     private var minimized: Boolean = false
-    private var pgn: String = ""
     private val mainHandler = Handler(Looper.getMainLooper())
 
     companion object {
         private const val CHANNEL_ID = "coach_live_overlay_channel"
         private const val NOTIFICATION_ID = 1001
-        const val ACTION_TOGGLE_MINIMIZE = "com.coach.liveoverlay.ACTION_TOGGLE_MINIMIZE"
-        const val ACTION_CLOSE = "com.coach.liveoverlay.ACTION_CLOSE"
+        // Reemplaza por tu URL directa de release (arm64-v8a / pie) si tienes un mirror propio
+        private const val STOCKFISH_URL =
+            "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-armv8"
     }
 
     override fun onCreate() {
@@ -51,17 +54,6 @@ class OverlayService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         startForegroundServiceNotification()
         createOverlayWindow()
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_TOGGLE_MINIMIZE -> setMinimizedState(!minimized)
-            ACTION_CLOSE -> {
-                stopSelf()
-                return START_NOT_STICKY
-            }
-        }
-        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -72,7 +64,7 @@ class OverlayService : Service() {
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            dpToPx(650),
+            dpToPx(700),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -84,31 +76,28 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dpToPx(36)
+            y = dpToPx(28)
         }
 
         val webView = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             clipToOutline = true
-            background = createNeonContainerDrawable(dpToPx(24))
+            background = createNeonDrawable(dpToPx(24), "#090F1E", "#00F5D4")
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    val radius = if (minimized) view.width / 2f else dpToPx(24).toFloat()
-                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+                    val r = if (minimized) view.width / 2f else dpToPx(24).toFloat()
+                    outline.setRoundRect(0, 0, view.width, view.height, r)
                 }
             }
-
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
-
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 allowFileAccess = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             }
-
             addJavascriptInterface(CoachBridge(), "CoachBridge")
             loadUrl("file:///android_asset/analizador.html")
         }
@@ -133,20 +122,16 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - initialTouchX).toInt()
                     val dy = (event.rawY - initialTouchY).toInt()
-                    if (abs(dx) > 8 || abs(dy) > 8) {
-                        dragging = true
-                    }
+                    if (abs(dx) > 8 || abs(dy) > 8) dragging = true
                     if (dragging) {
                         params.x = initialX + dx
                         params.y = initialY + dy
-                        safeUpdateLayout(params)
+                        safeUpdate(params)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!dragging) {
-                        setMinimizedState(false)
-                    }
+                    if (!dragging) setMinimizedState(false)
                     true
                 }
                 else -> false
@@ -158,12 +143,21 @@ class OverlayService : Service() {
         windowManager.addView(webView, params)
     }
 
-    private fun createNeonContainerDrawable(radiusPx: Int): GradientDrawable {
+    private fun createNeonDrawable(radiusPx: Int, fillHex: String, strokeHex: String): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radiusPx.toFloat()
-            setColor(Color.parseColor("#0B1020"))
-            setStroke(dpToPx(2), Color.parseColor("#00F5D4"))
+            setColor(Color.parseColor(fillHex))
+            setStroke(dpToPx(2), Color.parseColor(strokeHex))
+        }
+    }
+
+    fun setFocusableMode(focusable: Boolean) {
+        mainHandler.post {
+            val params = layoutParams ?: return@post
+            val base = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            params.flags = if (focusable) base else (base or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            safeUpdate(params)
         }
     }
 
@@ -173,9 +167,11 @@ class OverlayService : Service() {
             val params = layoutParams ?: return@post
             val view = overlayView ?: return@post
             if (minimized) {
-                val bubbleSize = dpToPx(68)
-                params.width = bubbleSize
-                params.height = bubbleSize
+                val size = dpToPx(72)
+                params.width = size
+                params.height = size
+                params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 view.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.parseColor("#091326"))
@@ -183,31 +179,30 @@ class OverlayService : Service() {
                 }
             } else {
                 params.width = WindowManager.LayoutParams.MATCH_PARENT
-                params.height = dpToPx(650)
-                view.background = createNeonContainerDrawable(dpToPx(24))
+                params.height = dpToPx(700)
+                params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                view.background = createNeonDrawable(dpToPx(24), "#090F1E", "#00F5D4")
             }
             view.invalidateOutline()
-            safeUpdateLayout(params)
-            val jsFlag = if (minimized) "true" else "false"
-            view.evaluateJavascript(
-                "window.setOverlayMinimized?.($jsFlag);",
-                null
-            )
+            safeUpdate(params)
+            val flag = if (minimized) "true" else "false"
+            view.evaluateJavascript("window.setOverlayMinimized?.($flag);", null)
         }
     }
 
-    fun closeOverlay() {
-        mainHandler.post {
-            stopSelf()
-        }
-    }
-
-    private fun safeUpdateLayout(params: WindowManager.LayoutParams) {
+    private fun safeUpdate(params: WindowManager.LayoutParams) {
         val view = overlayView ?: return
         try {
             windowManager.updateViewLayout(view, params)
         } catch (_: IllegalArgumentException) {
         }
+    }
+
+    private fun findEngineBinary(): File? {
+        val dir = File(filesDir, "engine")
+        if (!dir.exists()) return null
+        return dir.listFiles()?.firstOrNull { it.isFile && it.length() > 1024 }
     }
 
     private fun startForegroundServiceNotification() {
@@ -220,28 +215,21 @@ class OverlayService : Service() {
             )
             manager.createNotificationChannel(channel)
         }
-
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Coach Live Overlay activo")
-            .setContentText("Analizador en pantalla listo")
+            .setContentText("Analizador flotante listo")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true)
             .build()
-
-        startForeground(NOTIFICATION_ID, notification)
+        startForeground(NOTIFICATION_ID, notif)
     }
 
-    private fun dpToPx(dp: Int): Int {
-        return (dp * resources.displayMetrics.density).toInt()
-    }
+    private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        overlayView?.let { view ->
-            try {
-                windowManager.removeView(view)
-            } catch (_: IllegalArgumentException) {
-            }
-            view.destroy()
+        overlayView?.let {
+            try { windowManager.removeView(it) } catch (_: IllegalArgumentException) {}
+            it.destroy()
         }
         overlayView = null
         layoutParams = null
@@ -252,49 +240,129 @@ class OverlayService : Service() {
         private val prefs = getSharedPreferences("coach_overlay_prefs", Context.MODE_PRIVATE)
 
         @JavascriptInterface
-        fun setMinimized(value: Boolean) {
-            setMinimizedState(value)
-        }
+        fun setMinimized(value: Boolean) = setMinimizedState(value)
+
+        @JavascriptInterface
+        fun setInputFocus(focusable: Boolean) = setFocusableMode(focusable)
 
         @JavascriptInterface
         fun closeOverlay() {
-            this@OverlayService.closeOverlay()
+            mainHandler.post { stopSelf() }
         }
 
         @JavascriptInterface
-        fun saveVisualConfig(json: String) {
-            prefs.edit().putString("visual_config", json).apply()
+        fun hasStockfish(): Boolean = findEngineBinary() != null
+
+        @JavascriptInterface
+        fun saveConfig(json: String) {
+            prefs.edit().putString("overlay_config", json).apply()
         }
 
         @JavascriptInterface
-        fun loadVisualConfig(): String {
-            return prefs.getString("visual_config", "{}") ?: "{}"
+        fun loadConfig(): String = prefs.getString("overlay_config", "{}") ?: "{}"
+
+        @JavascriptInterface
+        fun downloadStockfish() {
+            Thread {
+                try {
+                    val dir = File(filesDir, "engine").apply { mkdirs() }
+                    val target = File(dir, "stockfish")
+                    val conn = (URL(STOCKFISH_URL).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        instanceFollowRedirects = true
+                    }
+                    conn.inputStream.use { input ->
+                        FileOutputStream(target).use { output ->
+                            val buf = ByteArray(8192)
+                            var total = 0L
+                            val contentLen = conn.contentLengthLong.coerceAtLeast(1L)
+                            while (true) {
+                                val read = input.read(buf)
+                                if (read == -1) break
+                                output.write(buf, 0, read)
+                                total += read
+                                val pct = ((total * 100) / contentLen).toInt().coerceIn(0, 99)
+                                mainHandler.post {
+                                    overlayView?.evaluateJavascript(
+                                        "window.onEngineDownloadProgress?.($pct, 'Descargando Stockfish...$pct%');",
+                                        null
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    target.setExecutable(true, false)
+                    mainHandler.post {
+                        overlayView?.evaluateJavascript(
+                            "window.onEngineDownloadDone?.(true, 'Stockfish listo en files/engine');",
+                            null
+                        )
+                    }
+                } catch (e: Exception) {
+                    mainHandler.post {
+                        val msg = (e.message ?: "Error de red").replace("'", "")
+                        overlayView?.evaluateJavascript(
+                            "window.onEngineDownloadDone?.(false, 'No se pudo descargar: $msg');",
+                            null
+                        )
+                    }
+                }
+            }.start()
         }
 
         @JavascriptInterface
-        fun onMoveApplied(moveUci: String, currentPgn: String) {
-            pgn = currentPgn
-            prefs.edit().putString("last_pgn", currentPgn).putString("last_move", moveUci).apply()
-        }
-
-        @JavascriptInterface
-        fun onCopyPgn(currentPgn: String) {
-            pgn = currentPgn
-            prefs.edit().putString("last_pgn", currentPgn).apply()
-        }
-
-        @JavascriptInterface
-        fun requestEngineEval(currentPgn: String) {
-            pgn = currentPgn
-            val engineDir = File(filesDir, "engine")
-            val hasEngine = engineDir.listFiles()?.isNotEmpty() == true
-            mainHandler.post {
-                val status = if (hasEngine) "SF19 listo" else "Sin binario en files/engine"
-                overlayView?.evaluateJavascript(
-                    "window.receiveEngineEval?.('', '✓', 'Eval: local ($status)');",
-                    null
-                )
+        fun requestEngineEval(engineMode: String, studentSide: String, fenOrMoves: String) {
+            val bin = findEngineBinary()
+            if (bin == null) {
+                mainHandler.post {
+                    overlayView?.evaluateJavascript(
+                        "window.onEngineMissing?.('Stockfish no está instalado. Descárgalo para evaluar.');",
+                        null
+                    )
+                }
+                return
             }
+            Thread {
+                try {
+                    val proc = ProcessBuilder(bin.absolutePath)
+                        .redirectErrorStream(true)
+                        .start()
+                    proc.outputStream.bufferedWriter().use { w ->
+                        w.write("uci\nisready\nposition startpos moves $fenOrMoves\ngo depth 10\nquit\n")
+                        w.flush()
+                    }
+                    val lines = proc.inputStream.bufferedReader().readLines()
+                    val bestMove = lines.lastOrNull { it.startsWith("bestmove ") }
+                        ?.removePrefix("bestmove ")?.split(" ")?.firstOrNull() ?: ""
+                    val cpLine = lines.lastOrNull { it.contains(" score cp ") || it.contains(" score mate ") }
+                    val evalText = when {
+                        cpLine == null -> "Motor listo"
+                        cpLine.contains(" score mate ") -> {
+                            val m = cpLine.substringAfter(" score mate ").split(" ").firstOrNull() ?: "0"
+                            "Mate en $m"
+                        }
+                        else -> {
+                            val cp = cpLine.substringAfter(" score cp ").split(" ").firstOrNull()?.toIntOrNull() ?: 0
+                            val pawns = cp / 100.0
+                            "Eval: ${if (pawns >= 0) "+" else ""}${"%.1f".format(pawns)} ($engineMode · $studentSide)"
+                        }
+                    }
+                    mainHandler.post {
+                        overlayView?.evaluateJavascript(
+                            "window.receiveEngineEval?.('$bestMove', '✓', '$evalText');",
+                            null
+                        )
+                    }
+                } catch (_: Exception) {
+                    mainHandler.post {
+                        overlayView?.evaluateJavascript(
+                            "window.onEngineMissing?.('Binario incompatible o sin permisos de ejecución.');",
+                            null
+                        )
+                    }
+                }
+            }.start()
         }
     }
 }
